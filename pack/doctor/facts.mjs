@@ -241,6 +241,26 @@ function backupFacts(to, lines) {
   };
 }
 
+// The thinking page's facts, read here from its files alone (the check-up imports only what is on
+// its list): whether one runs now, from its record in the state directory and its process; the
+// phrase list in use; and its skill's description. The line of what leaves the machine is the
+// gate's (pack/gate/lib/thinkpage.mjs, LEAVES), said again in words.mjs; a beta case holds the two
+// alike.
+function pageFacts(state, dir) {
+  const skill = readFileSync(join(PACK, 'skills', 'wink-think-page', 'SKILL.md'), 'utf8');
+  const desc = /^description:[ \t]*(".*")$/m.exec(skill)?.[1];
+  const now = attempt(() => JSON.parse(readFileSync(join(state, 'beta', 'thinking',
+    'running.json'), 'utf8')), null);
+  const alive = Number.isSafeInteger(now?.pid) && attempt(() => process.kill(now.pid, 0), false);
+  const copy = dir ? join(dir, 'kit', 'think-page-phrases.txt') : null;
+  return {
+    running: Boolean(alive),
+    ...(alive ? { idea: now.idea, name: now.name ?? null, since: now.started ?? null } : {}),
+    phrases: copy && existsSync(copy) ? copy : join(PACK, 'kit', 'think-page-phrases.txt'),
+    skill_chars: desc ? [...JSON.parse(desc)].length : 0,
+  };
+}
+
 export function examine({
   folderFlag,
   env = process.env,
@@ -469,6 +489,10 @@ export function examine({
     .map((l) => l.trim())
     .filter((l) => l && !l.startsWith('#'));
   d.standing_hint = { file: list, phrases: phrases.length, first: phrases.slice(0, 3) };
+  // The thinking page, a beta (stages/9-beta-thinking): off unless the person asks; whether one
+  // runs now, from its record in the state directory; and its skill's description, which loads
+  // only when the person calls the skill by name, so it is counted here and not above.
+  d.beta = { thinking_page: attempt(() => pageFacts(state, dir), null) };
   const chars = parts.reduce((n, x) => n + x.chars, 0);
   d.always_loaded = {
     chars,
@@ -541,6 +565,7 @@ export function examine({
     'WINK_OSASCRIPT',
     'WINK_KEEP_STREAM',
     'WINK_STORE_API',
+    'WINK_BETA_WEB',
   ]
     .filter((k) => env[k])
     .map((k) => ({ name: k, value: env[k] }));
@@ -600,11 +625,17 @@ export function examine({
   }
   if (d.damage.length) {
     fix('Repair your Wink folder (what is wrong is listed above), or restore it from a backup; ' +
-      'until then Wink asks before every watched tool and sends nothing.');
+      'until then Wink asks before every watched tool and sends nothing, ' +
+      'except the beta thinking page, which is off unless you ask for it, and which while it ' +
+      'runs sends search words made from your idea to web search and to Wikimedia Commons and ' +
+      'opens the pages it quotes.');
   }
   if (d.log_broken.length) {
     fix('Find out who changed the log (run "wink verify" for the details) before trusting it; ' +
-      'until it checks out, Wink sends nothing.');
+      'until it checks out, Wink sends nothing, ' +
+      'except the beta thinking page, which is off unless you ask for it, and which while it ' +
+      'runs sends search words made from your idea to web search and to Wikimedia Commons and ' +
+      'opens the pages it quotes.');
   }
   for (const n of d.grants.changed) fix(`Approve or remove the grant "${n}" on the board.`);
   for (const b of d.grants.broken) {

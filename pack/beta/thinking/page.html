@@ -1,0 +1,1862 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wink, thinking it through (beta)</title>
+<style>
+/* D2, "the map". The person's first line heads a spine that carries the conversation down the
+   middle; each rival direction is a territory of flat colour that grows a lobe for every piece
+   placed in it. Pieces never move once placed; a camera follows the work.
+   Colour jobs: cobalt ground; white = Wink's cards; solid black = the person, only; the four
+   field colours = the rival directions, only. Layout numbers live in Engine.L, motions in MOVES. */
+@font-face { font-family: "D2 Cond"; src: local("HelveticaNeue-CondensedBlack"), local("Helvetica Neue Condensed Black"); font-weight: 900; }
+@font-face { font-family: "D2 Cond"; src: local("HelveticaNeue-CondensedBold"), local("Helvetica Neue Condensed Bold"); font-weight: 700; }
+:root {
+  --ground: #2c3c9f;
+  --ground-field: #3d4fb5;
+  --wink: #fbfaf5;
+  --wink-ink: #17181d;
+  --wink-pen: #2c3c9f;
+  --you: #0b0c0f;
+  --muted: #6d6c67;
+  --c0: #ff7a29; --c1: #ff9fcf; --c2: #2fd09a; --c3: #ffd84d; --c4: #b6e35a; --c5: #ff6b6b;
+  --cond: "D2 Cond", "Helvetica Neue", "Arial Narrow", sans-serif;
+  --gill: "Gill Sans", "Gill Sans MT", Optima, "Helvetica Neue", sans-serif;
+  --didot: Didot, "Bodoni 72", "Times New Roman", serif;
+  --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, monospace;
+}
+html, body { margin: 0; height: 100%; overflow: hidden; background: var(--ground); font-family: var(--gill); -webkit-font-smoothing: antialiased; }
+#view { position: fixed; inset: 0; overflow: hidden; touch-action: none; cursor: grab; }
+#view.panning { cursor: grabbing; }
+#world { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+#world.glide { transition: transform 900ms cubic-bezier(.45,0,.55,1); }   /* = Engine.L.cam.glide */
+#world.moving { will-change: transform; }
+#terr, #links { position: absolute; left: 0; top: 0; width: 1px; height: 1px; overflow: visible; pointer-events: none; }
+#terr g { transition: opacity 650ms ease; }
+#terr rect { transform-box: fill-box; transform-origin: center; }
+#cards, #frames { position: absolute; left: 0; top: 0; }
+#frames { pointer-events: none; }
+#measure { position: absolute; left: -10000px; top: 0; visibility: hidden; }
+
+/* ---------- cards ---------- */
+.card { position: absolute; left: 0; top: 0; box-sizing: border-box; cursor: pointer; outline: none; transition: opacity 600ms ease; }
+.card.pre { visibility: hidden; }
+.card .face { position: relative; box-sizing: border-box; height: 100%; display: flex; flex-direction: column;
+  border-radius: 12px; background: var(--wink); color: var(--wink-ink); padding: 11px 14px 9px;
+  box-shadow: 0 1px 0 rgba(0,0,0,.08), 0 12px 24px -14px rgba(8,12,60,.7); }
+#measure .card .face { height: auto; }
+.card:focus-visible .face { box-shadow: 0 0 0 3px #fff, 0 0 0 6px var(--you); }
+.tx { font: 400 18px/1.25 var(--gill); overflow-wrap: anywhere; }
+.ft { margin-top: auto; padding-top: 6px; min-height: 15px; font: 400 12.5px/1.2 var(--gill); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ft .ok { color: var(--wink-ink); }
+.mk { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+/* the voice that made it: its viewfinder's corner, small, top right */
+.vm { position: absolute; right: 6px; top: 6px; width: 12px; height: 12px; overflow: visible; transform: rotate(90deg); opacity: .75; pointer-events: none; }
+.vm path, .vm circle { stroke: currentColor; stroke-width: 3.2; fill: none; }
+.t-clip .vm, .t-number .vm, .t-chart .vm, .t-photo .vm, .t-draw .vm { color: var(--wink-pen); }
+.t-photo .vm, .t-draw .vm { top: auto; bottom: 8px; }
+
+/* Wink's thoughts: short captions on the field, not cards. Kind is a mark; stance is an edge. */
+.t-note.by-wink:not(.taken) .face { background: transparent; box-shadow: none; padding: 6px 20px 4px 9px; border-radius: 8px; }
+.t-note.by-wink:not(.taken) .tx { font: 600 22px/1.15 var(--gill); }
+.on-ground.t-note.by-wink:not(.taken) .face { color: #fff; }
+.on-ground.t-note.by-wink:not(.taken) .ft { color: rgba(255,255,255,.75); }
+.t-note.by-wink:not(.taken) .ft { color: rgba(23,24,29,.7); }
+.km { display: inline-block; width: 15px; height: 15px; margin: 0 7px -1px 0; overflow: visible; }
+.km .f { fill: currentColor; stroke: none; }
+.km .o { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; }
+.gs { display: inline-block; font: 600 10px/1 var(--gill); letter-spacing: .12em; text-transform: uppercase; margin-left: 7px; padding: 3px 4px 2px; border: 1px dashed currentColor; border-radius: 3px; vertical-align: 3px; font-style: normal; }
+.st-for .face, .st-against .face { padding-left: 22px; }
+.st-for .face::before, .st-against .face::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 9px; border-radius: 12px 0 0 12px; }
+.st-for .face::before { background: var(--c); }
+.st-against .face::before { background: repeating-linear-gradient(135deg, var(--wink-pen) 0 3px, transparent 3px 7px); }
+.t-note.by-wink.st-for:not(.taken) .face, .t-note.by-wink.st-against:not(.taken) .face { padding-left: 17px; }
+.t-note.by-wink.st-for:not(.taken) .face::before { background: currentColor; width: 5px; border-radius: 3px; }
+.t-note.by-wink.st-against:not(.taken) .face::before { background: repeating-linear-gradient(135deg, currentColor 0 2.5px, transparent 2.5px 6px); width: 7px; border-radius: 3px; }
+
+/* a guess looks like a guess until it is firmed */
+.k-guess:not(.firm):not(.taken) .face { outline: 1.8px dashed currentColor; outline-offset: -1px; }
+.k-guess:not(.firm):not(.taken) .tx { font-style: italic; }
+
+/* the person: solid black, everywhere */
+.by-you .face, .taken .face { background: var(--you); color: #fff; }
+.by-you .ft, .taken .ft { color: #a9a9a9; }
+.by-you .ft .ok, .taken .ft .ok { color: #fff; }
+.t-say .tx, .t-note.by-you .tx { font: 500 16px/1.42 var(--mono); white-space: pre-wrap; }
+.t-say.idea .tx { font-size: 20px; line-height: 1.36; }
+
+.t-ask .tx { font-size: 21px; line-height: 1.2; }
+.t-ask .face::after { content: ""; position: absolute; left: 50%; bottom: -15px; margin-left: -9px; border: 9px solid transparent; border-top-color: var(--wink); border-bottom: 0; }
+
+/* struck: crossed, dimmed, still readable */
+.struck .face > :not(.mk):not(.ft):not(.db):not(.pk) { opacity: .5; }
+.doubted .tx, .doubted .q, .doubted .val { opacity: .72; }
+.db { position: absolute; right: 8px; top: 7px; width: 26px; height: 26px; border-radius: 50%; background: var(--wink-pen); color: #fff; font: 900 19px/27px var(--cond); text-align: center; z-index: 2; }
+.db.you { background: var(--you); box-shadow: 0 0 0 2px #fff; }
+.pk { position: absolute; left: 10px; top: 10px; background: var(--you); color: #fff; font: 900 22px/1 var(--cond); letter-spacing: .04em; text-transform: uppercase; padding: 8px 11px 6px; border-radius: 4px; box-shadow: 0 0 0 3px #fff; z-index: 3; }
+.picked .face { box-shadow: 0 0 0 7px var(--you), 0 0 0 10px #fff !important; }
+.picked .ft { font-size: 16px; color: var(--wink-ink); }
+.picked .face { box-shadow: 0 0 0 5px var(--you), 0 0 0 7px #fff; }
+.sent-no { color: #b0452b !important; }
+
+/* direction hubs: the direction's face (a picture) above, its name and count below */
+.t-direction .face { padding: 0; overflow: hidden; background: var(--c); color: var(--wink-ink); box-shadow: 0 0 0 3px var(--wink), 0 14px 26px -14px rgba(8,12,60,.8); }
+.hm { position: relative; flex: none; box-sizing: border-box; display: flex; align-items: center; justify-content: center; padding: 30px 16px 16px; overflow: hidden; }
+.hm .big { font: 900 50px/.94 var(--cond); text-transform: uppercase; text-align: center; letter-spacing: .005em; }
+.hm .fc { position: absolute; inset: 0; background: #f1efe7; display: none; padding: 10px; box-sizing: border-box; }
+.hm .fc.ph { padding: 0; background: #1b1c22; }
+.hm .fc svg, .hm .fc img { width: 100%; height: 100%; display: block; }
+.hm .fc img { object-fit: cover; }
+.hm .fcr { position: absolute; right: 0; bottom: 0; max-width: 100%; box-sizing: border-box; padding: 3px 7px; background: rgba(10,12,20,.62); color: #fff; font: 400 10.5px/1.3 var(--gill); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hm .hold { position: absolute; inset: 10px; border: 2px dashed rgba(23,24,29,.5); border-radius: 6px; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 8px; font: 400 13px var(--gill); }
+.has-face .hm .fc { display: block; }
+.has-face .hm .big { visibility: hidden; }
+.band { flex: 1; display: flex; flex-direction: column; padding: 9px 14px 8px; box-sizing: border-box; min-height: 0; }
+.band .nm { font: 900 28px/.97 var(--cond); text-transform: uppercase; display: none; }
+.has-face .band .nm { display: block; }
+.tally { margin-top: auto; font: 400 12.5px/1.2 var(--gill); white-space: nowrap; }
+.tally b { font: 900 21px/1 var(--cond); margin-right: 3px; }
+.tally i { font-style: normal; margin-right: 10px; }
+.t-direction .ft { position: absolute; left: 0; right: 0; top: 0; margin: 0; padding: 6px 12px; background: rgba(251,250,245,.92); color: var(--wink-ink); }
+.t-direction .ft:empty { display: none; }
+.leanslot { position: absolute; left: 10px; top: 9px; z-index: 2; }
+.leanslot span { display: inline-block; background: var(--wink); color: var(--wink-pen); font: 600 10.5px/1 var(--gill); letter-spacing: .13em; text-transform: uppercase; padding: 6px 7px 5px; border-radius: 3px; transform-origin: left center; box-shadow: 0 0 0 1.5px var(--wink-pen); }
+.t-direction.struck .nm, .t-direction.struck .big { opacity: .5; }
+.t-direction.taken .face { box-shadow: 0 0 0 5px var(--you), 0 0 0 7px #fff; background: var(--c); color: var(--wink-ink); }
+.ping { position: absolute; left: 0; top: 0; border-radius: 50%; border: 4px solid #fff; box-sizing: border-box; pointer-events: none; }
+
+/* found things: a quote is a small clipping, a figure is big with a small source */
+.t-clip .face { background: #f7f3e8; border-radius: 3px; border-top: 4px solid var(--wink-pen); padding-top: 9px; }
+.src { font: 600 10.5px/1.3 var(--gill); letter-spacing: .12em; text-transform: uppercase; color: var(--wink-pen); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.src a { color: inherit; text-decoration: none; border-bottom: 1px solid currentColor; }
+.ti { font: 600 13.5px/1.25 var(--gill); margin: 0 0 6px; }
+.q { font: italic 400 17px/1.27 var(--didot); margin-top: 5px; }
+.chk { align-self: flex-start; margin-top: 8px; font: 600 9.5px/1 var(--gill); letter-spacing: .12em; text-transform: uppercase; padding: 4px 5px 3px; border-radius: 3px; max-width: 100%; box-sizing: border-box; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chk.yes { background: var(--wink-pen); color: #fff; }
+.chk.no { color: #4a4a4a; border: 1px dashed #8d8a82; background: repeating-linear-gradient(135deg, #ebe8de 0 4px, transparent 4px 8px); }
+.unchecked .face { outline: 1.5px dashed rgba(23,24,29,.38); outline-offset: -6px; }
+.val { font: 900 72px/.9 var(--cond); letter-spacing: -.01em; margin: 0 0 6px; white-space: nowrap; overflow: hidden; }
+.what { font: 400 14.5px/1.22 var(--gill); margin-bottom: 6px; }
+.media { margin: -11px -14px 9px; min-height: 40px; overflow: hidden; border-radius: 12px 12px 0 0; display: flex; align-items: center; justify-content: center; box-sizing: border-box; }
+.media.ph { background: #1b1c22; }
+.media.ph img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.media.ph .gone, .hm .gone { color: #ccc; font: 400 13px var(--gill); padding: 12px; text-align: center; }
+.media.dr, .media.pl { background: #f1efe7; padding: 12px; }
+.media svg { width: 100%; height: 100%; display: block; }
+.cap { font: 400 15px/1.25 var(--gill); }
+.cr { font: 400 11px/1.3 var(--gill); color: var(--muted); margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.basis { align-self: flex-start; margin-top: 8px; font: 600 10px/1 var(--gill); letter-spacing: .12em; text-transform: uppercase; padding: 5px 6px 4px; border-radius: 3px; background: var(--wink-pen); color: #fff; }
+.basis.b-guess { background: transparent; color: #4a4a4a; border: 1px dashed #8d8a82; }
+.basis.b-yours { background: var(--you); }
+.bars text { font: 400 12px var(--gill); fill: var(--wink-ink); }
+.bars .v { font: 900 14px var(--cond); }
+
+/* rough versions */
+.t-rough .face { padding: 0; overflow: hidden; }
+.t-rough .media { margin: 0; border-radius: 12px 12px 0 0; padding: 18px; }
+.t-rough .rn { font: 900 27px/1 var(--cond); text-transform: uppercase; padding: 12px 15px 0; }
+.t-rough .ft { padding: 4px 15px 9px; }
+.t-title { pointer-events: none; color: #fff; }
+.t-title .tt1 { font: 600 11px/1 var(--gill); letter-spacing: .14em; text-transform: uppercase; opacity: .8; }
+.t-title .tt2 { font: 900 34px/1 var(--cond); text-transform: uppercase; margin-top: 6px; white-space: nowrap; }
+.t-go .face { background: var(--you); color: #fff; padding: 16px 18px 14px; }
+.t-go .first { font: 500 15px/1.4 var(--mono); white-space: pre-wrap; padding-bottom: 12px; border-bottom: 1px solid rgba(255,255,255,.35); }
+.t-go .big { font: 900 92px/.86 var(--cond); margin-top: 14px; }
+.t-go .ln { font: 400 15px/1.3 var(--gill); margin-top: 6px; }
+.t-go .ln b { font: 900 18px var(--cond); text-transform: uppercase; letter-spacing: .02em; }
+.t-go .ln.small { font-size: 13px; opacity: .75; margin-top: 10px; }
+
+/* a held place, before its piece arrives */
+.held .face { background: transparent; box-shadow: none; outline: 2px dashed rgba(255,255,255,.8); outline-offset: -2px; color: #fff; align-items: center; justify-content: center; text-align: center; }
+.held .face .hl { font: 400 14px/1.2 var(--gill); opacity: .9; }
+.held .face .hk { width: 18px; height: 18px; margin-bottom: 6px; }
+.tight .tx, .tight .q { font-size: 15.5px; }
+.tighter .tx, .tighter .q { font-size: 13.5px; }
+
+/* the dims of acts two and three: dimmed, never gone */
+#world.act2 .card.m-map { opacity: .35; }
+#world.act2 .card.m-chosen { opacity: .62; }
+#world.done .card { opacity: .5; }
+#world.done .card.keep { opacity: 1; }
+
+/* links */
+.lk .case { stroke: rgba(14,18,60,.55); stroke-width: 6.5; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.lk .core { stroke: #fff; stroke-width: 2.6; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.lk .end { fill: #fff; stroke: rgba(14,18,60,.55); stroke-width: 1.5; }
+.lk .endbar { stroke: #fff; stroke-width: 4; stroke-linecap: round; }
+.lk.dim { opacity: .35; }
+.lbl { position: absolute; left: 0; top: 0; height: 18px; box-sizing: border-box; padding: 0 7px; border-radius: 9px; background: #fff; color: var(--wink-pen); font: 600 10px/18px var(--gill); letter-spacing: .1em; text-transform: uppercase; white-space: nowrap; text-align: center; pointer-events: none; transition: opacity 600ms; }
+#world.act2 .lbl, #world.act2 #links { opacity: .3; }
+#world.done .lbl, #world.done #links { opacity: 0; }
+
+/* Wink's three viewfinders */
+.vf { position: absolute; left: 0; top: 0; opacity: 0; transition: opacity 300ms ease; }
+.vf.on { opacity: 1; }
+.vf .co { position: absolute; left: 0; top: 0; width: 22px; height: 22px; overflow: visible; transform-origin: 11px 11px; transition: transform 440ms cubic-bezier(.5,0,.2,1); }
+.vf .co path, .vf .co circle { stroke: #fff; stroke-width: 3; fill: none; stroke-linecap: square; }
+.vf .co .sh { stroke: rgba(10,14,50,.55); stroke-width: 6; }
+.vf .tg, .vf .cp { position: absolute; left: 0; top: 0; transition: transform 440ms cubic-bezier(.5,0,.2,1), opacity 200ms; white-space: nowrap; }
+.vf .tg { background: #fff; color: var(--wink-pen); font: 900 12px/1 var(--cond); letter-spacing: .08em; text-transform: uppercase; padding: 5px 7px 4px; border-radius: 3px; }
+.vf .cp { background: var(--wink-pen); color: #fff; border: 1.5px solid #fff; font: 400 14px/1.2 var(--gill); padding: 5px 8px; border-radius: 4px; max-width: 300px; overflow: hidden; text-overflow: ellipsis; }
+.vf .cp:empty { opacity: 0; }
+
+/* ---------- what floats over the map ---------- */
+/* every fixed overlay sits on its own solid plate; the camera keeps the map out from under them (Engine.L.cam) */
+#hud-lean { position: fixed; left: 10px; top: 10px; box-sizing: border-box; height: 80px; display: flex; align-items: center; gap: 10px; color: #fff; pointer-events: none; max-width: min(46vw, 520px); background: #1c287a; border-radius: 10px; padding: 8px 14px 8px 8px; box-shadow: 0 10px 24px -12px rgba(0,0,0,.6); z-index: 4; }
+#lean-txt { min-width: 0; }
+#lean-txt .l2, #lean-txt .l3 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#dial { width: 64px; height: 64px; flex: none; overflow: visible; }
+#dial .ring { fill: rgba(255,255,255,.06); stroke: rgba(255,255,255,.45); stroke-width: 1.5; }
+#dial .arc { fill: none; stroke-linecap: butt; transition: stroke-width 500ms ease, opacity 500ms; }
+#dial #needle { transform-origin: 46px 46px; transform-box: view-box; }
+#dial .nd { fill: #fff; }
+#dial .hub { fill: #fff; }
+#lean-txt .l1 { font: 600 10.5px/1 var(--gill); letter-spacing: .14em; text-transform: uppercase; opacity: .85; }
+#lean-txt .l2 { font: 900 21px/1 var(--cond); text-transform: uppercase; margin-top: 5px; }
+#lean-txt .l3 { font: italic 400 14px/1.2 var(--gill); margin-top: 3px; opacity: .92; }
+#hud-turn { position: fixed; right: 10px; top: 10px; box-sizing: border-box; text-align: right; color: #fff; max-width: 44vw; pointer-events: none; background: #1c287a; border-radius: 10px; padding: 9px 12px 9px; box-shadow: 0 10px 24px -12px rgba(0,0,0,.6); z-index: 4; }
+#hud-turn .t1 { font: 900 20px/1 var(--cond); text-transform: uppercase; letter-spacing: .02em; }
+#hud-turn .t2 { font: 400 14px/1.25 var(--gill); margin-top: 4px; opacity: .92; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#hud-turn.yours .t1 { background: var(--you); display: inline-block; padding: 5px 8px 4px; border-radius: 3px; }
+#hud-btns { position: fixed; right: 10px; bottom: 22px; display: flex; gap: 6px; z-index: 4; }
+#hud-btns button { font: 600 10.5px/1 var(--gill); letter-spacing: .13em; text-transform: uppercase; background: #1c287a; color: #fff; border: 1px solid rgba(255,255,255,.45); border-radius: 4px; padding: 8px 9px 7px; cursor: pointer; }
+#hud-btns button:hover, #hud-btns button:focus-visible { background: #fff; color: var(--wink-pen); outline: none; }
+#hud-btns button[hidden] { display: none; }
+#dbg-box { position: absolute; left: 0; top: 0; box-sizing: border-box; border: 2px dashed #39ff14; pointer-events: none; }
+#dbg-txt { position: fixed; left: 10px; bottom: 72px; right: 10px; z-index: 9; font: 11px/1.3 var(--mono); color: #39ff14; background: rgba(0,0,0,.72); padding: 4px 6px; pointer-events: none; }
+#problem { position: fixed; left: 50%; top: 50%; transform: translate(-50%,-50%); color: #fff; font: 400 16px var(--gill); display: none; text-align: center; }
+
+#field { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); width: min(600px, calc(100vw - 500px)); min-width: 300px; display: flex; align-items: center; background: var(--you); border-radius: 10px; box-shadow: 0 12px 30px -12px rgba(0,0,0,.6); transition: box-shadow 300ms; }
+#field.yours { box-shadow: 0 0 0 3px #fff, 0 12px 30px -12px rgba(0,0,0,.6); }
+#field input { flex: 1; min-width: 0; background: transparent; border: 0; color: #fff; font: 500 15px/1.2 var(--mono); padding: 14px 15px; outline: none; }
+#field input::placeholder { color: #8b8b8b; }
+#field button { font: 600 10.5px/1 var(--gill); letter-spacing: .13em; text-transform: uppercase; color: #fff; background: transparent; border: 0; padding: 0 15px; cursor: pointer; align-self: stretch; }
+#field[hidden] { display: none; }
+#field.closed { opacity: .55; pointer-events: none; }
+
+/* the person's hand: a marking menu */
+#pie { position: fixed; left: 0; top: 0; width: 0; height: 0; display: none; z-index: 5; }
+#pie.open { display: block; }
+#pie .w { position: absolute; width: 72px; height: 30px; margin: -15px 0 0 -36px; background: var(--you); color: #fff; font: 600 11px/30px var(--gill); letter-spacing: .13em; text-transform: uppercase; text-align: center; border-radius: 15px; border: 0; padding: 0; cursor: pointer; box-shadow: 0 0 0 2px #fff; }
+#pie .w.off { opacity: .28; cursor: default; }
+#pie .w.hot { background: #fff; color: var(--you); box-shadow: 0 0 0 3px var(--you); }
+#pie .w[data-act=pick] { left: 0; top: -46px; }
+#pie .w[data-act=take] { left: 62px; top: 0; }
+#pie .w[data-act=strike] { left: 0; top: 46px; }
+#pie .w[data-act=doubt] { left: -62px; top: 0; }
+#pie .dot { position: absolute; left: -5px; top: -5px; width: 10px; height: 10px; border-radius: 50%; background: var(--you); box-shadow: 0 0 0 2px #fff; }
+
+/* the beta's mark, small and plain, and what leaves this Mac while it runs */
+#beta { position: fixed; left: 10px; bottom: 16px; max-width: 220px; color: rgba(255,255,255,.82); font: 400 10.5px/1.35 var(--gill); z-index: 4; pointer-events: none; }
+#beta b { font: 600 10px/1 var(--gill); letter-spacing: .13em; text-transform: uppercase; border: 1px solid rgba(255,255,255,.6); border-radius: 3px; padding: 2px 4px 1px; margin-right: 4px; }
+
+@media (prefers-reduced-motion: reduce) {
+  #world.glide, .vf .co, .vf .tg, .vf .cp, #terr g, .card, #dial .arc { transition: none !important; }
+}
+</style>
+</head>
+<body>
+<div id="view" aria-label="The thinking map: the person's lines down the middle, rival directions as coloured territories around it">
+  <div id="world">
+    <svg id="terr" aria-hidden="true"></svg>
+    <svg id="links" aria-hidden="true"></svg>
+    <div id="cards"></div>
+    <div id="frames" aria-hidden="true"></div>
+  </div>
+</div>
+<div id="measure" aria-hidden="true"></div>
+
+<div id="hud-lean">
+  <svg id="dial" viewBox="0 0 92 92" aria-hidden="true">
+    <circle class="ring" cx="46" cy="46" r="40"/>
+    <g id="arcs"></g>
+    <g id="needle" style="opacity:0"><polygon class="nd" points="46,41.5 86,46 46,50.5"/><polygon class="nd" points="46,43.5 30,46 46,48.5" opacity=".55"/></g>
+    <circle class="hub" cx="46" cy="46" r="5"/>
+  </svg>
+  <div id="lean-txt"><div class="l1">Wink leans</div><div class="l2">not yet</div><div class="l3"></div></div>
+</div>
+<div id="hud-turn"><div class="t1">Waiting for the stream</div><div class="t2"></div></div>
+<div id="hud-btns">
+  <button id="b-map" type="button" hidden>The map</button>
+  <button id="b-versions" type="button" hidden>The versions</button>
+  <button id="b-all" type="button">See all</button>
+</div>
+<div id="problem"></div>
+<div id="beta"><b>beta</b> While the thinking page runs, search words made from your idea go to web search and to Wikimedia Commons, and the pages it quotes are opened from this Mac. A go typed here ends this page; Wink makes nothing until you type go in the terminal.</div>
+<form id="field" autocomplete="off">
+  <input id="say" type="text" placeholder="say it here, or in the terminal" aria-label="Say something to Wink">
+  <button type="submit">Say</button>
+</form>
+<div id="pie" role="menu" aria-label="Your hand on this piece">
+  <div class="dot"></div>
+  <button class="w" data-act="pick" type="button">pick</button>
+  <button class="w" data-act="take" type="button">take</button>
+  <button class="w" data-act="strike" type="button">strike</button>
+  <button class="w" data-act="doubt" type="button">doubt</button>
+</div>
+
+<script>
+"use strict";
+/*ENGINE-START*/
+// The engine: pure state and geometry, no DOM. It turns each event into effects for the
+// renderer and owns the layout. Every layout number is here, in L.
+const Engine = (() => {
+  const L = {
+    spineW: 340, spineGap: 46, spineClear: 30, ideaTop: 0,
+    hubW: 420, hubOffX: 44, hubDY: 40, hubRowH: 760, hubFarX: 820,
+    colW: 560,
+    lowerY: 420, hubGapY: 60,   // the upper and lower rivals either side of the spine are this far apart, either side of his first line's middle   // the second pair of rivals sits this far below the first, round the spine; further pairs go out by hubFarX   // territories sit close to the spine: no empty middle
+    hub: { h: 362, mediaH: 272 },   // a direction's card is the biggest thing in its territory: its face (a picture) above, name and count below
+    w: { note: 240, clip: 270, number: 250, chart: 300, photo: 420, draw: 420, direction: 420, go: 340 },   // pictures get at least twice a note's area
+    reserveH: { note: 116, clip: 250, number: 226, chart: 262, photo: 410, draw: 390 },
+    gapSame: 16, gapOther: 52, gapLabel: 8, gapLink: 12,
+    pad: 20,
+    search: { step: 16, radius: 1900 },
+    link: { cell: 12, inflate: 10, margin: 260, corner: 26, softCost: 6, reuseCost: 3, spineCost: 4 },
+    plate: { w: 300, minAspect: 0.6, maxAspect: 1.55, gap: 64, titleH: 78, nameH: 92, noteBand: 150 },   // noteBand: room under each plate for notes on it
+    regionBelow: 220,
+    holdWait: 400,   // a `reserve` with no `on` waits this long for its piece before holding a guessed place
+    cam: { minRead: 0.8, follow: 0.92, floor: 0.55, max: 1.08, edge: 28, hudTop: 100, hudBottom: 82, hudSide: 14, roughMin: 0.3,
+           wholeMin: 0.55,   // while the whole map fits at this scale or more, the camera shows all of it
+           room: 50,          // and leaves this much room round it to grow into before it moves again
+           gap: 2000, glide: 900, near: 70, lowest: 0.42, fill: 0.62 },   // lowest: last resort, below floor, before it would cut a territory   // at most one move per gap ms, each glide ms long; pieces nearer than `near` are one territory
+  };
+
+  const inter = (a, b, g = 0) => a.x < b.x + b.w + g && b.x < a.x + a.w + g && a.y < b.y + b.h + g && b.y < a.y + a.h + g;
+  const cx = r => r.x + r.w / 2, cy = r => r.y + r.h / 2;
+  const grow = (r, g) => ({ x: r.x - g, y: r.y - g, w: r.w + 2 * g, h: r.h + 2 * g });
+  const norm = (x, y) => { const d = Math.hypot(x, y) || 1; return { x: x / d, y: y / d }; };
+  function union(rs) {
+    rs = rs.filter(Boolean); if (!rs.length) return { x: 0, y: 0, w: 1, h: 1 };
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (const r of rs) { x0 = Math.min(x0, r.x); y0 = Math.min(y0, r.y); x1 = Math.max(x1, r.x + r.w); y1 = Math.max(y1, r.y + r.h); }
+    return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+  }
+  // does the segment (x1,y1)-(x2,y2) touch rect r? (Liang-Barsky)
+  function segHits(x1, y1, x2, y2, r) {
+    let t0 = 0, t1 = 1; const dx = x2 - x1, dy = y2 - y1;
+    const p = [-dx, dx, -dy, dy], q = [x1 - r.x, r.x + r.w - x1, y1 - r.y, r.y + r.h - y1];
+    for (let i = 0; i < 4; i++) {
+      if (p[i] === 0) { if (q[i] < 0) return false; }
+      else { const t = q[i] / p[i]; if (p[i] < 0) { if (t > t1) return false; if (t > t0) t0 = t; } else { if (t < t0) return false; if (t < t1) t1 = t; } }
+    }
+    return true;
+  }
+  function aspectOf(svg) {
+    const m = /viewBox\s*=\s*["']\s*(-?[\d.]+)[\s,]+(-?[\d.]+)[\s,]+([\d.]+)[\s,]+([\d.]+)/i.exec(String(svg || ''));
+    if (m && +m[3] > 0 && +m[4] > 0) return +m[4] / +m[3];
+    const w = /\bwidth\s*=\s*["']([\d.]+)/i.exec(String(svg || '')), h = /\bheight\s*=\s*["']([\d.]+)/i.exec(String(svg || ''));
+    if (w && h && +w[1] > 0) return +h[1] / +w[1];
+    return 0.75;
+  }
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  function plateH(svg) { return Math.round(L.plate.w * clamp(aspectOf(svg), L.plate.minAspect, L.plate.maxAspect) + L.plate.nameH); }
+
+  // candidate offsets for placement, nearest first
+  let OFFS = null;
+  function offs() {
+    if (OFFS) return OFFS;
+    const out = [], S = L.search.step, R = L.search.radius;
+    for (let dy = -R; dy <= R; dy += S) for (let dx = -R; dx <= R; dx += S) { const d = Math.hypot(dx, dy); if (d <= R) out.push(dx, dy, d); }
+    const idx = []; for (let i = 0; i < out.length; i += 3) idx.push(i);
+    idx.sort((a, b) => out[a + 2] - out[b + 2]);
+    OFFS = new Float32Array(idx.length * 3);
+    idx.forEach((k, j) => { OFFS[j * 3] = out[k]; OFFS[j * 3 + 1] = out[k + 1]; OFFS[j * 3 + 2] = out[k + 2]; });
+    return OFFS;
+  }
+
+  // ---------------- camera (pure) ----------------
+  function eff(v) { return { x: L.cam.hudSide, y: L.cam.hudTop, w: Math.max(200, v.w - 2 * L.cam.hudSide), h: Math.max(200, v.h - L.cam.hudTop - L.cam.hudBottom) }; }
+  function fitCam(v, R, minS, maxS) {
+    const e = eff(v); let s = Math.min(e.w / Math.max(1, R.w), e.h / Math.max(1, R.h), maxS);
+    s = Math.max(s, minS || 0.05);
+    return { s, tx: e.x + e.w / 2 - cx(R) * s, ty: e.y + e.h / 2 - cy(R) * s };
+  }
+  function visibleIn(v, cam, r, m = 0) {
+    const e = eff(v); const x = r.x * cam.s + cam.tx, y = r.y * cam.s + cam.ty;
+    return x >= e.x + m - 1 && y >= e.y + m - 1 && x + r.w * cam.s <= e.x + e.w - m + 1 && y + r.h * cam.s <= e.y + e.h - m + 1;
+  }
+  // where should the camera be once `focus` has arrived? null means: stay.
+  function follow(v, cam, focus, context, all) {
+    const whole = grow(union([all, focus, context]), 12);   // everything, with the frame round the newest piece
+    const fit = fitCam(v, whole, 0.05, L.cam.max);
+    if (fit.s >= L.cam.minRead) {
+      if (cam && Math.abs(cam.s - fit.s) / fit.s < 0.05 && visibleIn(v, cam, whole, 0)) return null;
+      return fit;
+    }
+    const e = eff(v), m = L.cam.edge;
+    const fitS = R => Math.min((e.w - 2 * m) / Math.max(1, R.w), (e.h - 2 * m) / Math.max(1, R.h));
+    // keep the piece, its frame and its hub whole; zoom out (to L.cam.floor at most) rather than cut them
+    const want = context && fitS(context) >= L.cam.floor ? context : focus;
+    let s;
+    if (cam && cam.s >= L.cam.floor - 1e-3 && fitS(want) >= cam.s - 1e-3) s = cam.s;   // it fits as we are: only pan
+    else s = clamp(fitS(want), L.cam.floor, L.cam.follow);
+    let c = cam && Math.abs(cam.s - s) < 1e-3 ? { s: cam.s, tx: cam.tx, ty: cam.ty } : fitCam(v, want, s, s);
+    if (cam && c.s === cam.s && visibleIn(v, c, want, m)) return null;
+    const fx = want.x * c.s, fy = want.y * c.s, fw = want.w * c.s, fh = want.h * c.s;
+    if (fw > e.w - 2 * m) c.tx = e.x + e.w / 2 - (fx + fw / 2);
+    else { if (fx + c.tx < e.x + m) c.tx = e.x + m - fx; if (fx + fw + c.tx > e.x + e.w - m) c.tx = e.x + e.w - m - fx - fw; }
+    if (fh > e.h - 2 * m) c.ty = e.y + m - fy;
+    else { if (fy + c.ty < e.y + m) c.ty = e.y + m - fy; if (fy + fh + c.ty > e.y + e.h - m) c.ty = e.y + e.h - m - fy - fh; }
+    return c;
+  }
+
+  function create(opts) {
+    const measure = opts.measure, view = opts.view;
+    const S = {
+      items: new Map(), order: [], dirs: [], spine: [], spineBottom: -Infinity, links: [], labels: [], segs: [],
+      slots: [], lean: null, mode: 'map', region: null, title: null, picked: null, chosenRough: null,
+      cols: new Map(), colByIndex: new Map(), wide: null,
+      sayCount: 0, localSays: [], pending: new Map(), idea: null, n: 0, lastVoice: 'thinker', t: 0, voiceOn: {}, holdLater: new Map(),
+    };
+    const VIDEA = { x: -L.spineW / 2, y: L.ideaTop, w: L.spineW, h: 120, terr: 'spine', virtual: true };
+    // what the camera must keep whole: a piece with its viewfinder's tag above and caption below, and its territory's hub
+    const fb = r => ({ x: r.x - 14, y: r.y - 38, w: r.w + 28, h: r.h + 82 });
+    function ctxFor(it, anchor) { const h = S.items.get(it.terr); return fb(union([it, h && h.type === 'direction' ? h : anchor])); }
+    const idea = () => S.idea || VIDEA;
+
+    function mk(ev, type) {
+      return { id: String(ev.id), type, kind: ev.kind, by: ev.by === 'you' ? 'you' : 'wink', voice: ev.voice, on: ev.on, ev, state: {}, n: ++S.n, x: 0, y: 0, w: 0, h: 0 };
+    }
+    function add(it) { S.items.set(it.id, it); S.order.push(it); }
+    function allBounds() { return union(S.order.concat(S.labels)); }
+
+    function terrFor(on) {
+      if (on == null) return 'ground';
+      const a = S.items.get(String(on)); if (!a) return 'ground';
+      if (a.type === 'direction') return a.id;
+      if (a.terr === 'roughs') return 'roughs';
+      if (a.terr === 'spine') return 'ground';
+      return a.terr || 'ground';
+    }
+    function anchorOf(on) { const a = on != null ? S.items.get(String(on)) : null; return a ? (a.faceOf || a) : idea(); }
+    function beside(A, d, W, H) {
+      return { x: cx(A) + d.x * (A.w / 2 + W / 2 + L.gapSame), y: cy(A) + d.y * (A.h / 2 + H / 2 + L.gapSame) };
+    }
+
+    function valid(r, o) {
+      const sl = L.spineW / 2 + L.spineClear;
+      if (o.side < 0 && r.x + r.w > -sl) return false;
+      if (o.side > 0 && r.x < sl) return false;
+      if (r.x < sl && r.x + r.w > -sl && r.y + r.h > L.ideaTop - L.spineClear) return false;   // the spine is his
+      if (o.col) { const lo = o.col.cx - o.col.w / 2 + L.gapOther / 2, hi = o.col.cx + o.col.w / 2 - L.gapOther / 2; if (r.x < lo || r.x + r.w > hi) return false; }
+      if (S.region) {
+        const z = S.region.zone;
+        if (o.zone === 'roughs') { if (r.x < z.x || r.y < z.y) return false; }
+        else if (inter(r, z, 0)) return false;
+      } else if (o.zone === 'roughs') return false;
+      for (const it of S.order) { const g = it.terr === o.terr ? L.gapSame : L.gapOther; if (inter(r, it, g)) return false; }
+      for (const s of S.slots) if (inter(r, s, L.gapSame)) return false;
+      for (const lb of S.labels) if (inter(r, lb, L.gapLabel)) return false;
+      const ri = grow(r, L.gapLink);
+      for (let i = 0; i < S.segs.length; i += 4) if (segHits(S.segs[i], S.segs[i + 1], S.segs[i + 2], S.segs[i + 3], ri)) return false;
+      return true;
+    }
+    function find(W, H, P, o) {
+      const O = offs(); let best = Infinity, bx = 0, by = 0;
+      const hub = o.hub, hx = hub ? cx(hub) : 0, hy = hub ? cy(hub) : 0;
+      // distance is stretched to the window's shape, so the map grows into the window's proportions
+      const asp = S.aspect || (() => { const vv = eff(view()); return vv.w / vv.h; })();
+      const ay = clamp(Math.pow(asp, 0.9), 0.6, 2.2), ax = 1 / ay, amin = Math.min(ax, ay);
+      for (let i = 0; i < O.length; i += 3) {
+        if (O[i + 2] * amin > best) break;
+        const d = Math.hypot(O[i] * ax, O[i + 1] * ay);
+        const ccx = P.x + O[i], ccy = P.y + O[i + 1];
+        let pen = 0;
+        if (hub) {
+          const dOwn = Math.hypot(ccx - hx, ccy - hy);
+          for (const R of o.rivals) { const dR = Math.hypot(ccx - cx(R), ccy - cy(R)); if (dR < dOwn) pen += (dOwn - dR) * 1.2; }
+        }
+        if (d + pen >= best) continue;
+        const r = { x: ccx - W / 2, y: ccy - H / 2, w: W, h: H };
+        if (!valid(r, o)) continue;
+        best = d + pen; bx = r.x; by = r.y;
+      }
+      if (best === Infinity) {   // nowhere near: go below everything
+        const b = allBounds(); let y = b.y + b.h + 60;
+        for (let k = 0; k < 400; k++, y += 40) { const r = { x: P.x - W / 2, y, w: W, h: H }; if (valid(r, o)) return { x: Math.round(r.x), y: Math.round(y) }; }
+        return { x: Math.round(P.x - W / 2), y: Math.round(y) };
+      }
+      return { x: Math.round(bx), y: Math.round(by) };
+    }
+
+    function placeSpine(it) {
+      let y = S.spine.length ? S.spineBottom + L.spineGap : L.ideaTop;
+      // a later line of his (or an ask) comes after the work so far: below every piece of the map, so the
+      // camera can frame his newest words without cutting a territory
+      if (S.spine.length && S.mode === 'map' && S.wide === false) for (const o of S.order) if (o.terr !== 'spine' && o.terr !== 'roughs' && !o.gone) y = Math.max(y, o.y + o.h + L.spineGap);
+      it.x = -L.spineW / 2; it.w = L.spineW;
+      for (let k = 0; k < 2000; k++) {            // step past any connection already crossing the spine
+        const r = grow({ x: it.x, y, w: it.w, h: it.h }, L.gapLink);
+        let hit = false;
+        for (let i = 0; i < S.segs.length && !hit; i += 4) hit = segHits(S.segs[i], S.segs[i + 1], S.segs[i + 2], S.segs[i + 3], r);
+        for (const lb of S.labels) if (!hit && inter(r, lb, 0)) hit = true;
+        if (!hit) break; y += 12;
+      }
+      it.y = y; S.spineBottom = y + it.h; S.spine.push(it);
+    }
+
+    function findFor(it, anchor) {
+      const t = it.terr, W = it.w, H = it.h;
+      if (t === 'roughs') return find(W, H, beside(anchor, { x: 0, y: 1 }, W, H), { terr: t, zone: 'roughs' });
+      if (t === 'ground') {   // the idea's own things gather round his first line, nearest first, above it
+        const I = idea();
+        const P = anchor === I || anchor.terr === 'spine' ? { x: cx(I), y: I.y - L.gapSame - H / 2 } : { x: cx(anchor), y: cy(anchor) };
+        return find(W, H, P, { terr: t });
+      }
+      const hub = S.items.get(t);
+      const o = { terr: t, side: hub.side, hub, rivals: S.dirs.filter(d => d !== hub) };
+      return find(W, H, { x: cx(anchor), y: cy(anchor) }, o);   // as near its anchor as it fits, the territory a compact blob
+    }
+
+    function placeHub(it) {
+      it.terr = it.id; it.dirIndex = S.dirs.length; it.side = it.dirIndex % 2 === 0 ? -1 : 1; it.row = Math.floor(it.dirIndex / 2);
+      S.dirs.push(it);
+      if (S.wide == null) { const vv = eff(view()); S.aspect = vv.w / vv.h; S.wide = S.aspect > 1.2; }
+      const I = idea(), icy = I.y + Math.max(I.h, 120) / 2;
+      // round the spine: the first pair level with his first line, the second pair below them, further pairs out
+      // the first four sit in a square round the spine, above and below his first line on both sides:
+      // upper left, lower right, upper right, lower left; further ones go out sideways (wide) or up and down (tall)
+      const k = it.dirIndex, ring = Math.floor(k / 4), q = k % 4;
+      const side = q === 0 || q === 3 ? -1 : 1, upper = q === 0 || q === 2; it.side = side;
+      const out = S.wide ? ring * L.hubFarX : 0, rise = S.wide ? 0 : ring * L.hubRowH;
+      const P = { x: side * (L.spineW / 2 + L.spineClear + L.gapOther + it.w / 2 + out),
+                  y: upper ? icy - L.hubGapY / 2 - it.h / 2 - rise : icy + L.hubGapY / 2 + it.h / 2 + rise };
+      const pos = find(it.w, it.h, P, { terr: it.id, side: it.side, rivals: S.dirs.filter(d => d !== it) });
+      it.x = pos.x; it.y = pos.y;
+    }
+
+    function weights() {
+      const w = {}; for (const d of S.dirs) w[d.id] = { for: 0, against: 0 };
+      for (const it of S.order) {
+        if (!it.stance || it.state.struck) continue; const d = w[it.terr]; if (!d) continue;
+        if (it.stance === 'for') d.for++; else if (it.stance === 'against') d.against++;
+      }
+      return { fx: 'weights', w };
+    }
+
+    // ---------------- connections: routed around every piece ----------------
+    function route(a, b) {
+      const C = L.link.cell, inf = L.link.inflate;
+      const obs = []; for (const it of S.order) if (it !== a && it !== b) obs.push(it);
+      for (const lb of S.labels) obs.push(lb);
+      for (const sl of S.slots) obs.push(sl);   // places held for rough versions still to come
+      const B = grow(union(obs.concat([a, b])), L.link.margin);
+      const cols = Math.ceil(B.w / C), rows = Math.ceil(B.h / C), N = cols * rows;
+      const block = new Uint8Array(N), cost = new Float32Array(N);
+      const cellRange = (r, g) => [Math.max(0, Math.floor((r.x - g - B.x) / C)), Math.min(cols - 1, Math.floor((r.x + r.w + g - B.x) / C)),
+                                    Math.max(0, Math.floor((r.y - g - B.y) / C)), Math.min(rows - 1, Math.floor((r.y + r.h + g - B.y) / C))];
+      for (const r of obs) { const [x0, x1, y0, y1] = cellRange(r, inf); for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) block[y * cols + x] = 1; }
+      for (const r of [a, b]) { const [x0, x1, y0, y1] = cellRange(r, -2); for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { block[y * cols + x] = 0; cost[y * cols + x] += L.link.softCost; } }
+      for (let i = 0; i < S.segs.length; i += 4) {
+        const x1 = S.segs[i], y1 = S.segs[i + 1], x2 = S.segs[i + 2], y2 = S.segs[i + 3];
+        const n = Math.max(1, Math.ceil(Math.hypot(x2 - x1, y2 - y1) / (C / 2)));
+        for (let k = 0; k <= n; k++) { const gx = Math.floor((x1 + (x2 - x1) * k / n - B.x) / C), gy = Math.floor((y1 + (y2 - y1) * k / n - B.y) / C); if (gx >= 0 && gy >= 0 && gx < cols && gy < rows) cost[gy * cols + gx] += L.link.reuseCost; }
+      }
+      { const sb = Math.max(S.spineBottom, L.ideaTop); const [x0, x1, y0, y1] = cellRange({ x: -L.spineW / 2, y: sb + 6, w: L.spineW, h: Math.max(0, B.y + B.h - sb - 6) }, 0);
+        for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) cost[y * cols + x] += L.link.spineCost; }
+      const cell = (x, y) => clamp(Math.floor((y - B.y) / C), 0, rows - 1) * cols + clamp(Math.floor((x - B.x) / C), 0, cols - 1);
+      const s = cell(cx(a), cy(a)), t = cell(cx(b), cy(b));
+      const g = new Float32Array(N).fill(Infinity), came = new Int32Array(N).fill(-1), closed = new Uint8Array(N);
+      const tx = t % cols, ty = (t / cols) | 0;
+      const hfn = v => { const dx = Math.abs(v % cols - tx), dy = Math.abs(((v / cols) | 0) - ty); return (dx + dy) + (Math.SQRT2 - 2) * Math.min(dx, dy); };
+      // binary heap
+      const hv = [], hf = [];
+      const push = (v, f) => { hv.push(v); hf.push(f); let i = hv.length - 1; while (i > 0) { const p = (i - 1) >> 1; if (hf[p] <= hf[i]) break; [hv[p], hv[i]] = [hv[i], hv[p]]; [hf[p], hf[i]] = [hf[i], hf[p]]; i = p; } };
+      const pop = () => { const v = hv[0]; const lv = hv.pop(), lf = hf.pop(); if (hv.length) { hv[0] = lv; hf[0] = lf; let i = 0; for (;;) { const l = 2 * i + 1, r = l + 1; let m = i; if (l < hv.length && hf[l] < hf[m]) m = l; if (r < hv.length && hf[r] < hf[m]) m = r; if (m === i) break; [hv[m], hv[i]] = [hv[i], hv[m]]; [hf[m], hf[i]] = [hf[i], hf[m]]; i = m; } } return v; };
+      g[s] = 0; push(s, hfn(s));
+      const DX = [1, -1, 0, 0, 1, 1, -1, -1], DY = [0, 0, 1, -1, 1, -1, 1, -1];
+      let found = false;
+      while (hv.length) {
+        const u = pop(); if (u === t) { found = true; break; } if (closed[u]) continue; closed[u] = 1;
+        const ux = u % cols, uy = (u / cols) | 0;
+        for (let k = 0; k < 8; k++) {
+          const vx = ux + DX[k], vy = uy + DY[k]; if (vx < 0 || vy < 0 || vx >= cols || vy >= rows) continue;
+          const v = vy * cols + vx; if (block[v] || closed[v]) continue;
+          if (k >= 4 && (block[uy * cols + vx] || block[vy * cols + ux])) continue;
+          const ng = g[u] + (k >= 4 ? Math.SQRT2 : 1) * (1 + cost[v]);
+          if (ng < g[v]) { g[v] = ng; came[v] = u; push(v, ng + hfn(v)); }
+        }
+      }
+      if (!found) return null;
+      const cellsPath = []; for (let v = t; v !== -1; v = came[v]) cellsPath.push(v); cellsPath.reverse();
+      const P = cellsPath.map(v => ({ x: B.x + (v % cols + 0.5) * C, y: B.y + (((v / cols) | 0) + 0.5) * C }));
+      P[0] = { x: cx(a), y: cy(a) }; P[P.length - 1] = { x: cx(b), y: cy(b) };
+      const clearSeg = (p, q, gpad) => { for (const r of obs) if (segHits(p.x, p.y, q.x, q.y, grow(r, gpad))) return false; return true; };
+      // pull the string tight
+      const pts = [P[0]]; let i = 0;
+      const ends = (p, q, i, j) => (i === 0 || !segHits(p.x, p.y, q.x, q.y, grow(a, 2))) && (j === P.length - 1 || !segHits(p.x, p.y, q.x, q.y, grow(b, 2)));   // never back through its own two pieces
+      while (i < P.length - 1) { let j = P.length - 1; while (j > i + 1 && !(clearSeg(P[i], P[j], inf - 2) && ends(P[i], P[j], i, j))) j--; pts.push(P[j]); i = j; }
+      // start and end at the edges of the two pieces
+      const inside = (p, r) => p.x > r.x && p.x < r.x + r.w && p.y > r.y && p.y < r.y + r.h;
+      const exitT = (p, q, r) => { const dx = q.x - p.x, dy = q.y - p.y; const tx = dx > 0 ? (r.x + r.w - p.x) / dx : dx < 0 ? (r.x - p.x) / dx : Infinity; const ty = dy > 0 ? (r.y + r.h - p.y) / dy : dy < 0 ? (r.y - p.y) / dy : Infinity; return clamp(Math.min(tx, ty), 0, 1); };
+      let k0 = 0; while (k0 < pts.length - 1 && inside(pts[k0 + 1], a)) k0++;
+      let k1 = pts.length - 1; while (k1 > 0 && inside(pts[k1 - 1], b)) k1--;
+      let poly;
+      if (k0 >= k1) { const p = pts[k0], q = pts[Math.min(k0 + 1, pts.length - 1)]; const ta = exitT(p, q, a); const s0 = { x: p.x + (q.x - p.x) * ta, y: p.y + (q.y - p.y) * ta }; const tb = exitT(q, p, b); const s1 = { x: q.x + (p.x - q.x) * tb, y: q.y + (p.y - q.y) * tb }; poly = [s0, s1]; }
+      else {
+        const pA = pts[k0], qA = pts[k0 + 1], ta = exitT(pA, qA, a);
+        const pB = pts[k1], qB = pts[k1 - 1], tb = exitT(pB, qB, b);
+        poly = [{ x: pA.x + (qA.x - pA.x) * ta, y: pA.y + (qA.y - pA.y) * ta }].concat(pts.slice(k0 + 1, k1), [{ x: pB.x + (qB.x - pB.x) * tb, y: pB.y + (qB.y - pB.y) * tb }]);
+      }
+      // round the corners where it is safe
+      const rf = poly.map(() => 1);
+      let out;
+      for (let attempt = 0; attempt <= poly.length; attempt++) {
+        out = rounded(poly, rf);
+        let bad = -1;
+        for (let q = 0; q < out.samples.length - 1 && bad < 0; q++) {
+          const p0 = out.samples[q], p1 = out.samples[q + 1];
+          for (const r of obs) if (segHits(p0.x, p0.y, p1.x, p1.y, grow(r, 3))) { bad = out.owner[q]; break; }
+        }
+        if (bad < 0) break;
+        if (bad > 0 && rf[bad]) rf[bad] = 0; else break;
+      }
+      return { d: out.d, poly, samples: out.samples };
+    }
+    function rounded(poly, rf) {
+      const f = p => p.x.toFixed(1) + ' ' + p.y.toFixed(1);
+      let d = 'M' + f(poly[0]); const samples = [poly[0]], owner = [];
+      for (let i = 1; i < poly.length - 1; i++) {
+        const p = poly[i - 1], v = poly[i], n = poly[i + 1];
+        const li = Math.hypot(v.x - p.x, v.y - p.y), lo = Math.hypot(n.x - v.x, n.y - v.y);
+        const r = Math.min(L.link.corner, 0.45 * li, 0.45 * lo) * rf[i];
+        if (r < 1) { d += ' L' + f(v); owner.push(0); samples.push(v); continue; }
+        const A = { x: v.x - (v.x - p.x) / li * r, y: v.y - (v.y - p.y) / li * r }, Bq = { x: v.x + (n.x - v.x) / lo * r, y: v.y + (n.y - v.y) / lo * r };
+        d += ' L' + f(A) + ' Q' + f(v) + ' ' + f(Bq);
+        owner.push(0); samples.push(A);
+        for (const t of [0.25, 0.5, 0.75]) { owner.push(i); samples.push({ x: (1 - t) * (1 - t) * A.x + 2 * (1 - t) * t * v.x + t * t * Bq.x, y: (1 - t) * (1 - t) * A.y + 2 * (1 - t) * t * v.y + t * t * Bq.y }); }
+        owner.push(i); samples.push(Bq);
+      }
+      const last = poly[poly.length - 1]; d += ' L' + f(last); owner.push(0); samples.push(last);
+      return { d, samples, owner };
+    }
+    function placeLabel(lk) {
+      const text = String(lk.label).slice(0, 40); const w = Math.round(text.length * 7.2 + 18), h = 18;
+      const sm = lk.samples; const lens = [0]; for (let i = 1; i < sm.length; i++) lens.push(lens[i - 1] + Math.hypot(sm[i].x - sm[i - 1].x, sm[i].y - sm[i - 1].y));
+      const tot = lens[lens.length - 1]; if (tot < 30) return null;
+      for (const fr of [0.5, 0.43, 0.57, 0.36, 0.64, 0.29, 0.71, 0.22, 0.78, 0.15, 0.85]) {
+        const at = tot * fr; let i = 1; while (i < lens.length - 1 && lens[i] < at) i++;
+        const k = (at - lens[i - 1]) / Math.max(1e-6, lens[i] - lens[i - 1]);
+        const p = { x: sm[i - 1].x + (sm[i].x - sm[i - 1].x) * k, y: sm[i - 1].y + (sm[i].y - sm[i - 1].y) * k };
+        for (const [ox, oy] of [[0, 0], [-(w / 2 + 5), 0], [w / 2 + 5, 0], [0, -14], [0, 14]]) {   // on the line, or just beside it
+        const r = { x: Math.round(p.x + ox - w / 2), y: Math.round(p.y + oy - h / 2), w, h, label: true };
+        const sl = L.spineW / 2 + 6;
+        if (r.x < sl && r.x + r.w > -sl && r.y + r.h > S.spineBottom) continue;
+        let ok = true;
+        for (const it of S.order) if (inter(r, it, 6)) { ok = false; break; }
+        if (ok) for (const lb of S.labels) if (inter(r, lb, 6)) { ok = false; break; }
+        if (ok) for (const s of S.slots) if (inter(r, s, 6)) { ok = false; break; }
+        if (ok) return r;
+        }
+      }
+      return null;
+    }
+
+    // ---------------- act two ----------------
+    function slotRect(i) {
+      const R = S.region, col = i % R.cols, row = Math.floor(i / R.cols);
+      const rowH = Math.round(L.plate.w * L.plate.maxAspect + L.plate.nameH);
+      return { x: R.x + col * (L.plate.w + L.plate.gap), y: R.y + L.plate.titleH + row * (rowH + L.plate.noteBand + L.plate.gap), w: L.plate.w, h: rowH, i };
+    }
+    function makeRegion(dir, out) {
+      if (S.region) return;
+      const pts = []; for (let i = 0; i < S.segs.length; i += 2) pts.push({ x: S.segs[i], y: S.segs[i + 1], w: 0, h: 0 });
+      const b = union(S.order.concat(S.labels, pts)), v = view();
+      // as many columns as make four versions and GO largest in this window
+      const e = eff(v), P = L.plate, rowH = P.w * P.maxAspect + P.nameH;
+      let cols = 4, best = 0;
+      for (let c = 1; c <= 4; c++) {
+        const rows = Math.ceil(4 / c), W = c * (P.w + P.gap) + L.w.go + 24, H = P.titleH + rows * rowH + (rows - 1) * (P.noteBand + P.gap) + 40;
+        const sc = Math.min((e.w - 2 * L.cam.edge) / W, (e.h - 2 * L.cam.edge) / H);
+        if (sc > best + 1e-6) { best = sc; cols = c; }
+      }
+      const x0 = L.spineW / 2 + L.spineClear + 80, y0 = b.y + b.h + L.regionBelow;
+      S.region = { x: x0, y: y0, cols, count: 0, dir: dir ? dir.id : null, zone: { x: L.spineW / 2 + L.spineClear + 20, y: y0 - 140, w: 1e7, h: 1e7 } };
+      S.slots = [0, 1, 2, 3, 4, 5, 6, 7].map(slotRect);
+      const title = { id: '__title', type: 'title', by: 'wink', terr: 'roughs', state: {}, n: ++S.n, x: x0, y: y0, w: cols * (L.plate.w + L.plate.gap) - L.plate.gap, h: 52, dir };
+      add(title); S.title = title;
+      S.spineBottom = Math.max(S.spineBottom, y0 - L.spineGap);
+      S.mode = 'roughs';
+      out.push({ fx: 'act2', dir, region: S.region, title, focus: regionRect() });
+    }
+    function regionRect() {   // the second act's view: the title, every version (held or drawn), the notes on them, and GO
+      if (!S.region) return null;
+      return union([S.title].concat(S.order.filter(it => it.terr === 'roughs')));
+    }
+
+    // ---------------- the camera's choice ----------------
+    // A territory here is a cluster: pieces of one territory within L.cam.near of each other. His lines and
+    // connection labels stand alone. Rule: while the whole map fits at L.cam.wholeMin or more, show the whole
+    // map; otherwise frame whole territories only, never part of one.
+    const inside = (a, V) => a.x >= V.x - 0.5 && a.y >= V.y - 0.5 && a.x + a.w <= V.x + V.w + 0.5 && a.y + a.h <= V.y + V.h + 0.5;
+    function clusters(shown) {
+      const items = S.order.filter(it => it.terr !== 'roughs' && it.type !== 'title' && it.type !== 'go' && (!shown || shown(it)));
+      const par = items.map((_, i) => i), f = i => par[i] === i ? i : (par[i] = f(par[i]));
+      for (let i = 0; i < items.length; i++) for (let j = i + 1; j < items.length; j++)
+        if (items[i].terr === items[j].terr && items[i].terr !== 'spine' && inter(items[i], items[j], L.cam.near)) par[f(i)] = f(j);
+      const g = new Map(); items.forEach((it, i) => { const k = f(i); if (!g.has(k)) g.set(k, []); g.get(k).push(it); });
+      const out = [...g.values()].map(m => Object.assign(union(m), { members: m }));
+      return out;
+    }
+    function viewOf(v, c) { const e = eff(v); return { x: (e.x - c.tx) / c.s, y: (e.y - c.ty) / c.s, w: e.w / c.s, h: e.h / c.s }; }
+    function viewOK(V, cls) { for (const c of cls) if (inter(c, V, 0) && !inside(c, V)) return false; return true; }
+    // rule 1 for a camera and the pieces shown: the whole map in view, or every territory in view whole
+    function ruleOK(v, cam, shown) { const cls = clusters(shown); if (!cls.length) return true; const V = viewOf(v, cam); return inside(union(cls), V) || viewOK(V, cls); }
+    function camera(v, cam, focus, shown) {
+      const cls = clusters(shown); if (!cls.length) return null;
+      const e = eff(v), m = L.cam.edge;
+      const fitS = R => Math.min((e.w - 2 * m) / Math.max(1, R.w), (e.h - 2 * m) / Math.max(1, R.h));
+      const all = union(cls);
+      if (fitS(all) >= L.cam.wholeMin) {
+        if (cam && inside(all, viewOf(v, cam)) && cam.s >= L.cam.wholeMin - 1e-3) return null;   // it already shows everything
+        const s = Math.min(L.cam.max, fitS(all), Math.max(L.cam.wholeMin, fitS(grow(all, L.cam.room))));
+        return Object.assign(fitCam(v, all, s, s), { framed: all, mode: 'whole map' });
+      }
+      const T = (focus && cls.find(c => c.members.some(it => it.id === focus.id))) || cls[cls.length - 1];
+      const fill = V => Math.max(0, Math.min(V.x + V.w, all.x + all.w) - Math.max(V.x, all.x)) * Math.max(0, Math.min(V.y + V.h, all.y + all.h) - Math.max(V.y, all.y)) / (V.w * V.h);
+      if (cam && cam.s >= L.cam.floor - 1e-3) { const V = viewOf(v, cam); if (inside(T, V) && viewOK(V, cls) && fill(V) >= L.cam.fill) return null; }   // stay while clean and well filled
+      // search: at each scale from close to far, every view whose edges fall just outside a territory, holding T
+      // whole and cutting nothing; the best is the one the map fills most, then the closer
+      const cutArea = V => { let a = 0; for (const c of cls) if (inter(c, V, 0) && !inside(c, V)) a += c.w * c.h; return a; };
+      let bestBad = null;
+      for (const low of [L.cam.floor, L.cam.lowest]) {
+        let bestOK = null;
+        for (let s = Math.min(L.cam.follow, fitS(T)); s >= low - 1e-9; s *= 0.94) {
+          const Fw = e.w / s, Fh = e.h / s, mi = m / s;
+          const x0 = T.x + T.w + mi - Fw, x1 = T.x - mi, y0 = T.y + T.h + mi - Fh, y1 = T.y - mi;
+          if (x0 > x1 + 1e-6 || y0 > y1 + 1e-6) continue;
+          const cl = (q, lo, hi) => Math.min(hi, Math.max(lo, q));
+          const xs = new Set([x0, x1, (x0 + x1) / 2, cl(all.x - 1, x0, x1), cl(all.x + all.w + 1 - Fw, x0, x1), cl(all.x + all.w / 2 - Fw / 2, x0, x1)]);
+          const ys = new Set([y0, y1, (y0 + y1) / 2, cl(all.y - 1, y0, y1), cl(all.y + all.h + 1 - Fh, y0, y1), cl(all.y + all.h / 2 - Fh / 2, y0, y1)]);
+          for (const c of cls) {
+            for (const x of [c.x + c.w + 1, c.x - Fw - 1]) if (x >= x0 && x <= x1) xs.add(x);
+            for (const y of [c.y + c.h + 1, c.y - Fh - 1]) if (y >= y0 && y <= y1) ys.add(y);
+          }
+          for (const x of xs) for (const y of ys) {
+            const V = { x, y, w: Fw, h: Fh };
+            if (viewOK(V, cls)) {
+              const ix = Math.max(0, Math.min(V.x + V.w, all.x + all.w) - Math.max(V.x, all.x)), iy = Math.max(0, Math.min(V.y + V.h, all.y + all.h) - Math.max(V.y, all.y));
+              const score = ix * iy / (V.w * V.h) + 0.25 * s / L.cam.follow;
+              if (!bestOK || score > bestOK.score) bestOK = { score, c: { s, tx: e.x - x * s, ty: e.y - y * s, mode: 'whole territories', framed: union(cls.filter(c => inside(c, V))) } };
+            } else if (s >= L.cam.floor - 1e-9) { const a = cutArea(V); if (!bestBad || a < bestBad.a) bestBad = { s, V, a }; }
+          }
+        }
+        if (bestOK) return bestOK.c;
+      }
+      return Object.assign(fitCam(v, all, 0.05, L.cam.max), { framed: all, mode: 'whole map, small (no clean framing)' });   // no clean framing anywhere: the whole map, smaller, rather than cut a territory
+    }
+
+    // ---------------- the events ----------------
+    function apply(ev) {
+      const out = []; if (!ev || typeof ev !== 'object' || !ev.type) return out;
+      if (typeof ev.t === 'number') S.t = ev.t;
+      if (ev.voice && ev.by !== 'you') S.lastVoice = ev.voice;
+      switch (ev.type) {
+        case 'say': return say(ev, out);
+        case 'ask': {
+          if (ev.id != null && S.items.has(String(ev.id))) return out;
+          const it = mk(Object.assign({ id: 'ask' + (S.n + 1) }, ev), 'ask'); it.terr = 'spine'; it.w = L.spineW; it.h = measure(it);
+          placeSpine(it); add(it); out.push({ fx: 'place', it, focus: it }); return out;
+        }
+        case 'turn': {
+          if (ev.state === 'yours') for (const it of S.order) if (it.reserved && !it.filled && !it.lapsed) { it.lapsed = true; out.push({ fx: 'lapse', it }); }
+          if (ev.state === 'yours') for (const d of S.dirs) if (d.faceHold) { d.faceHold = null; out.push({ fx: 'faceRelease', hub: d }); }
+          out.push({ fx: 'turn', state: ev.state }); return out;
+        }
+        case 'status': out.push({ fx: 'status', voice: ev.voice || S.lastVoice, text: String(ev.text || '') }); return out;
+        case 'reserve': return reserve(ev, out);
+        case 'release': {
+          const id = String(ev.id); if (S.holdLater.delete(id)) return out;
+          for (const d of S.dirs) if (d.faceHold === id) { d.faceHold = null; out.push({ fx: 'faceRelease', hub: d, why: ev.why || '' }); return out; }
+          const ex = S.items.get(id); if (ex && ex.reserved && !ex.filled) unhold(ex, out, ev.why || '');
+          return out;
+        }
+        case 'session': if (ev.state === 'new') out.push({ fx: 'reset' }); return out;
+        case '__hold': { const p = S.holdLater.get(String(ev.id)); if (!p) return out; S.holdLater.delete(String(ev.id)); return reserve(Object.assign({}, p.ev, { __now: true }), out); }
+        case 'direction': return direction(ev, out);
+        case 'note': case 'photo': case 'clip': case 'number': case 'chart': case 'draw': return piece(ev, ev.type, out);
+        case 'rough': return rough(ev, out);
+        case 'link': return link(ev, out);
+        case 'strike': case 'firm': case 'doubt': case 'take': case 'pick': return mark(ev, ev.type, out);
+        case 'lean': {
+          const to = S.items.get(String(ev.to)); if (!to || to.type !== 'direction') return out;
+          const from = S.lean; S.lean = to.id;
+          out.push({ fx: 'lean', from, to: to.id, why: ev.why || '', changed: !!from && from !== to.id, voice: ev.voice || S.lastVoice }); return out;
+        }
+        case 'go': return go(ev, out);
+        default: return out;
+      }
+    }
+
+    function say(ev, out) {
+      const text = String(ev.text || '');
+      if (!ev.local) {
+        const p = S.localSays.find(x => x.ev.text.trim() === text.trim());
+        if (p) {
+          S.localSays.splice(S.localSays.indexOf(p), 1);
+          const old = p.id; S.items.delete(old); p.id = String(ev.id || old); p.ev = Object.assign({}, p.ev, { local: false }); p.local = false; S.items.set(p.id, p);
+          out.push({ fx: 'rename', from: old, it: p }); return out;
+        }
+      }
+      const id = String(ev.id != null ? ev.id : 'say' + (S.n + 1));
+      if (S.items.has(id)) return out;
+      const it = mk(Object.assign({}, ev, { id }), 'say'); it.by = 'you'; it.line = ++S.sayCount; it.idea = !S.idea; it.local = !!ev.local;
+      it.terr = 'spine'; it.w = L.spineW; it.h = measure(it);
+      placeSpine(it); add(it); if (!S.idea) S.idea = it;
+      if (ev.local) S.localSays.push(it);
+      out.push({ fx: 'place', it, focus: it });
+      return out;
+    }
+
+    function reserve(ev, out) {
+      const id = String(ev.id); if (S.items.has(id)) return out;
+      const kind = ev.kind;
+      if (kind === 'direction') {
+        const it = mk(ev, 'direction'); it.reserved = true; it.w = L.w.direction; it.h = L.hub.h; it.name = '';
+        placeHub(it); add(it); out.push({ fx: 'reserve', it, focus: fb(it) }, { fx: 'dirs' }); return out;
+      }
+      if (kind === 'rough') {
+        const dir = S.picked || S.items.get(String(ev.on)) || null;
+        if (!S.region) makeRegion(dir, out);
+        const it = mk(ev, 'rough'); it.reserved = true; it.terr = 'roughs'; it.w = L.plate.w;
+        const slot = nextSlot();
+        it.h = slot.h; it.x = slot.x; it.y = slot.y; add(it);
+        out.push({ fx: 'reserve', it, focus: union([regionRect(), it]) }); return out;
+      }
+      if ((kind === 'draw' || kind === 'photo') && ev.on != null) {   // the first picture on a direction becomes its face: hold the hub's picture area
+        const d = S.items.get(String(ev.on));
+        if (d && d.type === 'direction' && !d.face && !d.faceHold) { d.faceHold = id; out.push({ fx: 'faceHold', hub: d, kind, voice: ev.voice || S.lastVoice, focus: fb(d) }); return out; }
+      }
+      if (ev.on == null && !ev.__now) { S.holdLater.set(id, { ev, t: S.t }); out.push({ fx: 'holdLater', id, voice: ev.voice || S.lastVoice, wait: L.holdWait }); return out; }
+      const type = ['note', 'photo', 'clip', 'number', 'chart', 'draw'].includes(kind) ? kind : 'note';
+      const it = mk(ev, type); it.reserved = true;
+      // with no `on`, hold the place beside what this voice last worked on; a fill that belongs elsewhere moves it
+      let on = ev.on; if (on == null) { on = S.voiceOn[ev.voice || S.lastVoice]; it.guessed = true; }
+      it.on = on; it.terr = terrFor(on);
+      it.w = L.w[type] || L.w.note; it.h = L.reserveH[type] || L.reserveH.note;
+      const anchor = anchorOf(on); const pos = findFor(it, anchor); it.x = pos.x; it.y = pos.y; add(it);
+      out.push({ fx: 'reserve', it, focus: fb(it), context: ctxFor(it, anchor) }); return out;
+    }
+
+    function fill(it, ev, type, out) {
+      it.type = type; it.ev = ev; it.kind = ev.kind || it.kind; it.by = ev.by === 'you' ? 'you' : 'wink'; it.voice = ev.voice || it.voice;
+      it.filled = true; it.stance = ev.stance; if (type === 'direction') it.name = ev.name || '';
+      if (type !== 'direction' && type !== 'rough') it.on = ev.on != null ? ev.on : it.on;
+      out.push({ fx: 'fill', it, focus: fb(it), context: ctxFor(it, anchorOf(it.on)) }); if (it.stance) out.push(weights());
+      return out;
+    }
+
+    function direction(ev, out) {
+      const id = String(ev.id), ex = S.items.get(id);
+      if (ex) { if (ex.reserved && !ex.filled) { fill(ex, ev, 'direction', out); out.push({ fx: 'dirs' }, weights()); } return out; }
+      const it = mk(ev, 'direction'); it.name = String(ev.name || ''); it.w = L.w.direction; it.h = L.hub.h;
+      placeHub(it); add(it);
+      out.push({ fx: 'place', it, focus: fb(it), context: fb(union([it, idea()])) }, { fx: 'dirs' }, weights());
+      return out;
+    }
+
+    function unhold(ex, out, why) {
+      S.items.delete(ex.id); S.order.splice(S.order.indexOf(ex), 1); ex.gone = true;
+      out.push({ fx: 'unhold', it: ex, why });
+      if (ex.type === 'rough' && S.region) repack(out);
+      if (ex.type === 'direction') { S.dirs = S.dirs.filter(d => d !== ex); out.push({ fx: 'dirs' }); }
+    }
+    function repack(out) {   // a version let go: the rest close up, with the notes on them, and their connections re-route
+      const R = S.region, plates = S.order.filter(o => o.type === 'rough'), moved = new Set();
+      R.count = 0;
+      for (const p of plates) {
+        const sl = slotRect(R.count++), dx = sl.x - p.x, dy = sl.y - p.y;
+        if (!dx && !dy) continue;
+        p.x = sl.x; p.y = sl.y; moved.add(p);
+        for (const o of S.order) if (o.terr === 'roughs' && o.type === 'note' && String(o.on) === p.id) { o.x += dx; o.y += dy; moved.add(o); }
+      }
+      S.slots = [0, 1, 2, 3, 4, 5, 6, 7].filter(i => i >= R.count).map(slotRect);
+      if (!moved.size) return;
+      const ids = new Set([...moved].map(m => m.id)), relinked = [];
+      for (const lk of S.links) {
+        if (!ids.has(lk.from) && !ids.has(lk.to)) continue;
+        if (lk.labelRect) S.labels.splice(S.labels.indexOf(lk.labelRect), 1);
+        const r = route(S.items.get(lk.from), S.items.get(lk.to)); if (!r) continue;
+        lk.d = r.d; lk.poly = r.poly; lk.samples = r.samples; lk.labelRect = lk.label ? placeLabel(lk) : null; if (lk.labelRect) S.labels.push(lk.labelRect);
+        relinked.push(lk);
+      }
+      S.segs = []; for (const lk of S.links) for (let i = 0; i < lk.samples.length - 1; i++) S.segs.push(lk.samples[i].x, lk.samples[i].y, lk.samples[i + 1].x, lk.samples[i + 1].y);
+      out.push({ fx: 'repack', moved: [...moved], links: relinked });
+    }
+    function nextSlot() {   // the next free plate place: the first eight are held from the start, later ones must be clear
+      const R = S.region;
+      for (let k = 0; k < 60; k++) {
+        const r = slotRect(R.count++);
+        if (r.i < 8 || !S.order.some(it => inter(r, it, L.gapSame))) { S.slots = S.slots.filter(s => s.i !== r.i); return r; }
+      }
+      return slotRect(R.count++);
+    }
+    function piece(ev, type, out) {
+      const id = String(ev.id), ex = S.items.get(id);
+      for (const d of S.dirs) if (d.faceHold === id && String(ev.on) !== d.id) { d.faceHold = null; out.push({ fx: 'faceRelease', hub: d }); }
+      if ((type === 'draw' || type === 'photo') && ev.on != null && !(ex && !ex.reserved)) {
+        const d = S.items.get(String(ev.on));
+        if (d && d.type === 'direction' && !d.face && (!d.faceHold || d.faceHold === id)) {
+          if (ex && ex.reserved && !ex.filled) unhold(ex, out);
+          S.holdLater.delete(id);
+          const f = { id, type, kind: ev.kind, by: ev.by === 'you' ? 'you' : 'wink', voice: ev.voice, on: d.id, ev, state: {}, n: ++S.n, terr: d.id, faceOf: d, x: d.x, y: d.y, w: d.w, h: d.h };
+          S.items.set(id, f); d.face = f; d.faceHold = null;
+          if (ev.by !== 'you') S.voiceOn[ev.voice || S.lastVoice] = d.id;
+          out.push({ fx: 'face', hub: d, it: f, focus: fb(d) }); return out;
+        }
+      }
+      S.holdLater.delete(id);
+      if (ev.by !== 'you' && ev.on != null) S.voiceOn[ev.voice || S.lastVoice] = ev.on;
+      if (ex) {
+        if (!(ex.reserved && !ex.filled)) return out;
+        if (!(ex.guessed && terrFor(ev.on) !== ex.terr) && (L.w[type] || L.w.note) === ex.w) { if (ev.on != null) ex.on = ev.on; fill(ex, ev, type, out); return out; }
+        unhold(ex, out);   // the held place was in the wrong territory, or held for another kind: it folds away
+      }
+      const it = mk(ev, type); it.stance = ev.stance; it.terr = terrFor(ev.on);
+      it.w = L.w[type] || L.w.note; it.h = measure(it);
+      const anchor = anchorOf(ev.on); const pos = findFor(it, anchor); it.x = pos.x; it.y = pos.y; add(it);
+      out.push({ fx: 'place', it, focus: fb(it), context: ctxFor(it, anchor) });
+      if (it.stance) out.push(weights());
+      return out;
+    }
+
+    function rough(ev, out) {
+      const id = String(ev.id), ex = S.items.get(id);
+      if (ex) { if (ex.reserved && !ex.filled) fill(ex, ev, 'rough', out); return out; }
+      const dir = S.picked || S.items.get(String(ev.of)) || null;
+      if (!S.region) makeRegion(dir, out);
+      const it = mk(ev, 'rough'); it.terr = 'roughs'; it.w = L.plate.w; it.h = plateH(ev.svg);
+      const slot = nextSlot();
+      it.x = slot.x; it.y = slot.y; add(it);
+      out.push({ fx: 'place', it, focus: it, context: regionRect() });
+      return out;
+    }
+
+    function link(ev, out) {
+      let a = S.items.get(String(ev.from)), b = S.items.get(String(ev.to));
+      if (!a || !b) return out; a = a.faceOf || a; b = b.faceOf || b;   // a connection to a direction's face runs to its hub
+      if (a === b) return out;
+      const id = String(ev.id != null ? ev.id : 'lk' + (S.n + 1));
+      if (S.links.some(l => l.id === id)) return out;
+      const r = route(a, b); if (!r) return out;
+      const lk = { id, kind: ev.kind || 'leads', label: String(ev.label || ''), from: a.id, to: b.id, d: r.d, poly: r.poly, samples: r.samples, by: ev.by === 'you' ? 'you' : 'wink', voice: ev.voice };
+      S.links.push(lk);
+      for (let i = 0; i < r.samples.length - 1; i++) S.segs.push(r.samples[i].x, r.samples[i].y, r.samples[i + 1].x, r.samples[i + 1].y);
+      if (lk.label) { lk.labelRect = placeLabel(lk); if (lk.labelRect) S.labels.push(lk.labelRect); }
+      out.push({ fx: 'link', lk, a, b, focus: union([a, b]) });
+      return out;
+    }
+
+    function mark(ev, act, out) {
+      const it = S.items.get(String(ev.id)); if (!it || it.type === 'title') return out;
+      const key = act + '|' + it.id;
+      if (ev.by === 'you' && ev.from === 'hand' && !ev.local && S.pending.has(key)) { S.pending.delete(key); out.push({ fx: 'confirm', act, it }); return out; }
+      const by = ev.by === 'you' ? 'you' : 'wink';
+      const m = { by, from: ev.from, why: ev.why || '', voice: ev.voice || (by === 'wink' ? S.lastVoice : null), local: !!ev.local };
+      if (act === 'strike') { if (it.state.struck) return out; it.state.struck = m; out.push({ fx: 'strike', it, m }); if (it.stance) out.push(weights()); }
+      else if (act === 'doubt') { if (it.state.doubt && it.state.doubt.by === by) return out; it.state.doubt = m; out.push({ fx: 'doubt', it, m }); }
+      else if (act === 'firm') { if (it.state.firm) return out; m.because = S.items.get(String(ev.because)) || null; it.state.firm = m; out.push({ fx: 'firm', it, m }); }
+      else if (act === 'take') { if (it.state.taken) return out; it.state.taken = m; out.push({ fx: 'take', it, m }); }
+      else if (act === 'pick') {
+        if (it.state.picked) return out; it.state.picked = m;
+        if (it.type === 'direction') { S.picked = it; out.push({ fx: 'pick', it, m }); makeRegion(it, out); }
+        else if (it.type === 'rough') { S.chosenRough = it; out.push({ fx: 'pick', it, m, focus: union([it].concat(S.order.filter(x => x.on === it.id))) }); }
+        else out.push({ fx: 'pick', it, m });
+      }
+      if (ev.local) S.pending.set(key, true);
+      return out;
+    }
+
+    function go(ev, out) {
+      if (S.mode === 'done') return out;
+      const it = mk({ id: '__go', type: 'go' }, 'go'); it.by = 'you'; it.w = L.w.go; it.at = S.t;
+      it.dirName = S.picked ? S.picked.name : ''; it.roughName = S.chosenRough ? String(S.chosenRough.ev.name || '') : '';
+      it.h = measure(it);
+      const anchor = S.chosenRough || S.title || S.picked || idea();
+      if (S.region) {   // GO stands at the end of the row of versions, so the row, his pick and GO share one view
+        it.terr = 'roughs';
+        const R = S.region, rx = R.x + R.cols * (L.plate.w + L.plate.gap), ry = R.y + L.plate.titleH;
+        const r = { x: rx, y: ry, w: it.w, h: it.h };
+        if (valid(r, { terr: 'roughs', zone: 'roughs' })) { it.x = rx; it.y = ry; }
+        else { const pos = find(it.w, it.h, { x: rx + it.w / 2, y: ry + it.h / 2 }, { terr: 'roughs', zone: 'roughs' }); it.x = pos.x; it.y = pos.y; }
+      }
+      else { it.terr = 'spine'; placeSpine(it); }
+      add(it); S.mode = 'done';
+      out.push({ fx: 'go', it, chosen: S.chosenRough, focus: union([it, anchor]) });
+      return out;
+    }
+
+    return { apply, S, L, eff, allBounds, regionRect, camera, clusters, viewOf, viewOK, ruleOK, inside, follow: (v, cam, f, c) => follow(v, cam, f, c, allBounds()), fitCam, eff, visibleIn };
+  }
+  return { create, L, inter, segHits, union, grow, aspectOf, plateH, follow, fitCam, eff, visibleIn };
+})();
+/*ENGINE-END*/
+
+// ======================= the page =======================
+const $ = s => document.querySelector(s);
+const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const L = Engine.L;
+const Q = new URLSearchParams(location.search);
+const FILE = Q.get('file');
+const SPEED = Math.max(0.1, parseFloat(Q.get('speed')) || 1);
+
+// Every motion, named, with what it means. Times in ms.
+const MOVES = {
+  arrive:  { ms: 300, ease: 'cubic-bezier(.2,.9,.3,1.3)' },    // a thought lands: scale up from .94, words rise one by one
+  words:   { ms: 260, stagger: 38 },
+  raise:   { ms: 520, ease: 'cubic-bezier(.2,.9,.3,1.25)' },   // a direction is raised: grows up from its base
+  bloom:   { ms: 560, ease: 'cubic-bezier(.2,.9,.3,1.15)' },   // its territory grows a lobe round the new piece
+  land:    { ms: 420, ease: 'cubic-bezier(.25,1.2,.4,1)' },    // evidence drops in tilted and settles; its source types in after
+  source:  { ms: 380, delay: 160 },
+  count:   { ms: 650 },                                         // a figure counts up
+  bars:    { ms: 420, stagger: 45 },
+  resolve: { ms: 480 },                                         // a real photograph sharpens
+  draw:    { ms: 1500 },                                        // a drawing draws itself, stroke by stroke
+  hold:    { ms: 340 },                                         // a held place is outlined
+  strike:  { ms: 280 },                                         // a line goes through, left to right
+  doubt:   { ms: 680 },                                         // one slow tilt and a question mark
+  firm:    { ms: 420 },                                         // a guess presses down and turns solid
+  take:    { ms: 500 },                                         // the card flips over and comes back black: his
+  stamp:   { ms: 320 },                                         // his pick, stamped
+  link:    { ms: 460 },                                         // a connection runs from cause to effect, its end last
+  lean:    { ms: 1000, ease: 'cubic-bezier(.3,1.55,.45,1)' },   // the compass needle swings, overshoots, settles
+  drop:    { ms: 620, ease: 'cubic-bezier(.25,1.15,.4,1)' },    // a rough version drops onto its plate
+  frame:   { ms: 440 },                                         // a viewfinder flies to where Wink will work (CSS)
+  reveal:  { delay: 270 },                                      // Wink's piece appears as its viewfinder arrives
+};
+const PALETTE = ['var(--c0)', 'var(--c1)', 'var(--c2)', 'var(--c3)', 'var(--c4)', 'var(--c5)'];   // one field colour per rival direction
+const RAW = ['#ff7a29', '#ff9fcf', '#2fd09a', '#ffd84d', '#b6e35a', '#ff6b6b'];
+const KIND = { angle: 'angle', question: 'question', risk: 'risk', guess: 'guess', fact: 'fact', try: 'try' };
+const HELD = { note: 'a thought', draw: 'a drawing', photo: 'a photograph', clip: 'a clipping', number: 'a figure', chart: 'a chart', direction: 'a direction', rough: 'a rough version' };
+
+const view = { el: $('#view'), world: $('#world'), terr: $('#terr'), links: $('#links'), cards: $('#cards'), frames: $('#frames'), measure: $('#measure') };
+const els = new Map(), pads = new Map(), terrG = new Map(), linkEls = new Map();
+let cam = { s: 1, tx: 0, ty: 0 };
+let lastHuman = -1e9, mapView = 'map';
+const QUIET = 6000;   // after his own pan or zoom, the camera keeps still this long
+
+let board = Engine.create({ measure: measureItem, view: () => ({ w: innerWidth, h: innerHeight }) });
+
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+function short(s, n) { s = String(s || ''); return s.length > n ? s.slice(0, n - 1).trimEnd() + '…' : s; }
+function anim(el, frames, o) {
+  if (!el || !el.animate) return null;
+  if (RM) return o && o.keep ? el.animate(frames, { duration: 1, fill: 'forwards' }) : null;
+  return el.animate(frames, Object.assign({ fill: 'backwards' }, o));
+}
+function fadeRM(el) { if (RM && el && el.animate) el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 150 }); }
+
+function colourOf(terr) {
+  const it = board.S.items.get(terr);
+  if (it && it.type === 'direction') return PALETTE[it.dirIndex % RAW.length];
+  return 'var(--ground-field)';
+}
+function rawOf(terr) { const d = board.S.items.get(terr); return d && d.type === 'direction' ? RAW[d.dirIndex % RAW.length] : '#2c3c9f'; }
+function lineOf(sayId) { const s = board.S.items.get(String(sayId)); return s && s.type === 'say' ? s.line : null; }
+function labelOf(it) {
+  if (!it) return '';
+  const e = it.ev || {};
+  if (it.type === 'say') return 'your line ' + it.line;
+  if (it.type === 'direction') return it.name;
+  return e.text || e.title || e.caption || e.what || e.name || '';
+}
+
+// ---------- building a card's inside ----------
+function svgInto(host, svg) {
+  host.innerHTML = String(svg || '');
+  const s = host.querySelector('svg');
+  if (s) { s.removeAttribute('width'); s.removeAttribute('height'); s.setAttribute('preserveAspectRatio', 'xMidYMid meet'); }
+  return s;
+}
+// Kinds are said by a small mark, not a word: angle a diamond, question a speech bubble, risk a warning
+// triangle, fact a solid square, try a play arrow, guess a dashed ring (and, being a guess, the word).
+const KIND_MARK = {
+  angle: '<path class="f" d="M7.5 .8 L14.2 7.5 L7.5 14.2 L.8 7.5Z"/>',
+  question: '<path class="o" d="M1.5 2 H13.5 V10.5 H7 L3.6 13.6 V10.5 H1.5Z"/>',
+  risk: '<path class="o" d="M7.5 1.3 L14 13.4 H1 Z"/><path class="o" d="M7.5 5.6 V9.2 M7.5 11.2 V11.4"/>',
+  fact: '<rect class="f" x="1.5" y="1.5" width="12" height="12"/>',
+  try: '<path class="f" d="M2.5 1.2 L14 7.5 L2.5 13.8Z"/>',
+  guess: '<circle class="o" cx="7.5" cy="7.5" r="6" stroke-dasharray="2.6 2.2"/>',
+};
+function kindMark(kind) { return KIND_MARK[kind] ? '<svg class="km" viewBox="0 0 15 15" aria-label="' + esc(kind) + '">' + KIND_MARK[kind] + '</svg>' : ''; }
+function voiceMark(it) {
+  if (it.by !== 'wink' || !it.voice || typeof CORNER === 'undefined' || !CORNER[it.voice]) return '';
+  return '<svg class="vm" viewBox="0 0 22 22" aria-label="' + esc(it.voice) + '">' + CORNER[it.voice].replace(/<path class="sh"[^>]*\/>/g, '') + '</svg>';
+}
+function srcLine(e) {
+  const bits = [e.site, e.date].filter(Boolean).map(esc).join(' · ');
+  if (!bits) return '';
+  return '<div class="src">' + (e.url ? '<a href="' + esc(e.url) + '" target="_blank" rel="noopener">' + bits + '</a>' : bits) + '</div>';
+}
+function checkBand(e) {
+  const said = e.check ? ': ' + esc(short(e.check, 40)) : '';
+  return e.checked === true ? '<div class="chk yes">checked' + (said || ': found on the page') + '</div>' : '<div class="chk no">not checked' + said + '</div>';
+}
+function credit(e) {
+  const site = e.source && String(e.source).replace(/^https?:\/\/(www\.)?/, '').split('/')[0];
+  return 'photo: ' + ([e.credit, e.license, site].filter(Boolean).map(esc).join(' · ') || 'no credit given');
+}
+function mediaH(it) {
+  if (it.type === 'photo') return Math.round(it.w * 0.72);
+  if (it.type === 'draw') return Math.round(it.w * Math.max(0.5, Math.min(1.2, Engine.aspectOf((it.ev || {}).svg))));
+  if (it.type === 'rough') return it.h - L.plate.nameH;
+  return 0;
+}
+function inner(it) {
+  const e = it.ev || {};
+  switch (it.type) {
+    case 'say': case 'ask': return '<div class="tx">' + esc(e.text) + '</div>';
+    case 'note':
+      if (it.by === 'you') return '<div class="tx">' + esc(e.text) + '</div>';
+      return '<div class="tx">' + kindMark(it.kind) + esc(e.text) + (it.kind === 'guess' ? '<span class="gs">guess</span>' : '') + '</div>' + voiceMark(it);
+    case 'direction':
+      return '<div class="hm" style="height:' + L.hub.mediaH + 'px"><div class="leanslot"></div><div class="big">' + esc(it.name) + '</div><div class="fc"></div></div>' +
+        '<div class="band"><div class="nm">' + esc(it.name) + '</div><div class="tally"><b class="nf">0</b><i>for</i><b class="na">0</b><i>against</i></div></div>';
+    case 'clip': return srcLine(e) + '<div class="q">“' + esc(e.quote) + '”</div>' + checkBand(e) + voiceMark(it);
+    case 'number': return '<div class="val">' + esc(e.value) + '</div><div class="what">' + esc(e.what) + '</div>' + srcLine(e) + checkBand(e) + voiceMark(it);
+    case 'chart': {
+      const bars = Array.isArray(e.bars) ? e.bars.slice(0, 12) : []; const W = it.w - 28, rowH = 24, max = Math.max(1e-9, ...bars.map(b => Math.abs(+b.value) || 0));
+      let s = '<svg class="bars" width="' + W + '" height="' + (bars.length * rowH + 4) + '" viewBox="0 0 ' + W + ' ' + (bars.length * rowH + 4) + '">';
+      bars.forEach((b, i) => { const bw = Math.max(2, (W - 120) * (Math.abs(+b.value) || 0) / max); s += '<text x="0" y="' + (i * rowH + 16) + '">' + esc(short(b.label, 12)) + '</text><rect class="bar" x="78" y="' + (i * rowH + 5) + '" width="' + bw.toFixed(1) + '" height="14" fill="' + rawOf(it.terr) + '" style="transform-box:fill-box;transform-origin:left center"/><text class="v" x="' + (84 + bw).toFixed(1) + '" y="' + (i * rowH + 17) + '">' + esc(b.value) + '</text>'; });
+      s += '</svg>';
+      const basis = e.basis === 'found' ? 'found' : e.basis === 'yours' ? 'yours' : 'guess';
+      return '<div class="ti">' + esc(e.title) + (e.unit ? ' <span style="font-weight:400">(' + esc(e.unit) + ')</span>' : '') + '</div>' + s + '<div class="basis b-' + basis + '">basis: ' + (basis === 'found' ? 'found' : basis === 'yours' ? 'your numbers' : 'a guess') + '</div>' + srcLine(e) + voiceMark(it);
+    }
+    case 'photo':
+      return '<div class="media ph" style="flex:1 1 ' + mediaH(it) + 'px"><img alt="' + esc(e.caption) + '" src="' + esc(e.src) + '" decoding="async"></div>' + (e.caption ? '<div class="cap">' + esc(e.caption) + '</div>' : '') + '<div class="cr">' + credit(e) + '</div>' + voiceMark(it);
+    case 'draw': return '<div class="media dr" style="flex:1 1 ' + mediaH(it) + 'px"></div>' + (e.caption ? '<div class="cap">' + esc(e.caption) + '</div>' : '') + voiceMark(it);
+    case 'rough': return '<div class="media pl" style="flex:0 0 ' + mediaH(it) + 'px"></div><div class="rn">' + esc(e.name) + '</div>';
+    case 'title': return '';
+    case 'go': {
+      const I = board.S.idea;
+      return (I ? '<div class="first">' + esc(I.ev.text) + '</div>' : '') + '<div class="big">GO</div>' + (it.dirName ? '<div class="ln">the direction <b>' + esc(it.dirName) + '</b></div>' : '') + (it.roughName ? '<div class="ln">the version <b>' + esc(it.roughName) + '</b></div>' : '') + '<div class="ln small">You said go. In this sketch nothing is built.</div>';
+    }
+  }
+  return '';
+}
+function classesFor(it) {
+  const c = ['card', 't-' + it.type, 'by-' + it.by];
+  if (it.type === 'note' && it.kind) c.push('k-' + it.kind);
+  if (it.voice) c.push('v-' + it.voice);
+  if (it.stance === 'for' || it.stance === 'against') c.push('st-' + it.stance);
+  if (it.idea) c.push('idea');
+  if (it.terr === 'ground') c.push('on-ground');
+  if (it.face) c.push('has-face');
+  if ((it.type === 'clip' || it.type === 'number') && (it.ev || {}).checked !== true) c.push('unchecked');
+  const st = it.state || {};
+  if (st.struck) c.push('struck'); if (st.doubt) c.push('doubted'); if (st.firm) c.push('firm'); if (st.taken) c.push('taken'); if (st.picked) c.push('picked');
+  if (it.reserved && !it.filled) c.push('held');
+  return c.join(' ');
+}
+const ghosts = new Map();
+function build(it) {
+  let el = els.get(it.id);
+  if (el && el._item && el._item !== it) { ghosts.set(it.id, el); el = null; }   // a held place that folds away; this piece gets its own card
+  if (!el) { el = document.createElement('div'); el.tabIndex = 0; els.set(it.id, el); }
+  el._item = it;
+  el.dataset.id = it.id;
+  const wasPre = el.classList.contains('pre');   // a piece waiting for the camera stays hidden when its card is rebuilt
+  el.className = classesFor(it);
+  if (wasPre) el.classList.add('pre');
+  el.style.setProperty('--c', colourOf(it.terr));
+  if (it.type === 'title') {
+    el.className = 'card t-title';
+    el.innerHTML = '<div class="tt1">rough versions of the direction you picked</div><div class="tt2">' + esc(it.dir ? it.dir.name : 'quick versions') + '</div>';
+    return el;
+  }
+  if (it.reserved && !it.filled) {
+    const vc = CORNER[it.voice] ? '<svg class="hk vm" style="position:static;transform:none;color:#fff" viewBox="0 0 22 22">' + CORNER[it.voice].replace(/<path class="sh"[^>]*\/>/g, '') + '</svg>' : '';
+    el.innerHTML = '<div class="face">' + vc + '<div class="hl">held for ' + esc(HELD[it.ev.kind] || 'a piece') + '</div><svg class="mk"></svg></div>';
+    return el;
+  }
+  el.innerHTML = '<div class="face">' + inner(it) + '<div class="ft"></div><svg class="mk"></svg></div>';
+  const md = el.querySelector('.media.dr, .media.pl');
+  if (md) svgInto(md, it.ev.svg);
+  const img = el.querySelector('.media.ph img');
+  if (img) img.addEventListener('error', () => { img.parentNode.innerHTML = '<div class="gone">the photograph did not load from ' + esc(it.ev.src) + '</div>'; }, { once: true });
+  return el;
+}
+function fitValue(el) {   // a figure is never cut: its type shrinks until it fits the card
+  const v = el.querySelector('.val'); if (!v) return;
+  v.style.fontSize = '';
+  for (let k = 0; k < 12 && v.scrollWidth > v.clientWidth + 1; k++) v.style.fontSize = (parseFloat(getComputedStyle(v).fontSize) * 0.9) + 'px';
+}
+function measureItem(it) {
+  const el = build(it);
+  el.style.width = it.w + 'px'; el.style.height = 'auto';
+  view.measure.appendChild(el);
+  fitValue(el);
+  const h = Math.ceil(el.getBoundingClientRect().height);
+  return Math.max(48, h);
+}
+function setFoot(it, html) { const el = els.get(it.id); const f = el && el.querySelector('.ft'); if (f) f.innerHTML = html; }
+
+// ---------- territories: a field of colour round every piece ----------
+function terrGroup(terr) {
+  let g = terrG.get(terr);
+  if (!g) {
+    g = document.createElementNS('http://www.w3.org/2000/svg', 'g'); g.dataset.terr = terr;
+    const it = board.S.items.get(terr);
+    g.setAttribute('fill', it && it.type === 'direction' ? RAW[it.dirIndex % RAW.length] : '#3d4fb5');
+    if (terr === 'ground') view.terr.insertBefore(g, view.terr.firstChild); else view.terr.appendChild(g);
+    terrG.set(terr, g); paintTerr();
+  }
+  return g;
+}
+function addPad(it, animate) {
+  if (it.terr === 'spine' || it.terr === 'roughs' || pads.has(it.id)) return;
+  const g = terrGroup(it.terr), p = L.pad;
+  const r = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+  r.setAttribute('x', it.x - p); r.setAttribute('y', it.y - p); r.setAttribute('width', it.w + 2 * p); r.setAttribute('height', it.h + 2 * p); r.setAttribute('rx', 30);
+  g.appendChild(r); pads.set(it.id, r);
+  if (animate) anim(r, [{ transform: 'scale(.3)', opacity: 0 }, { transform: 'scale(1)', opacity: 1 }], { duration: MOVES.bloom.ms, easing: MOVES.bloom.ease });
+}
+function paintTerr() {
+  const S = board.S;
+  for (const [terr, g] of terrG) {
+    let o;
+    if (terr === 'ground') o = S.mode === 'map' ? 0.9 : 0.4;
+    else if (S.mode !== 'map') o = S.picked && S.picked.id === terr ? 0.75 : 0.14;
+    else if (!S.lean) o = 0.86;
+    else o = S.lean === terr ? 1 : 0.4;
+    const it = S.items.get(terr); if (it && it.state.struck && S.mode === 'map') o = Math.min(o, 0.3);
+    if (S.mode === 'done') o = 0.06;
+    g.style.opacity = o;
+  }
+}
+
+// ---------- camera ----------
+const DEBUG = Q.get('debug') === '1';
+let dbgFramed = null, dbgMode = '';
+function setCam(c, glide) {
+  if (c.framed) { dbgFramed = c.framed; dbgMode = c.mode; } else { dbgMode = 'set by hand or by act two'; }
+  cam = c;
+  if (DEBUG) setTimeout(debugDraw, glide && !RM ? L.cam.glide + 80 : 0);
+  const w = view.world;
+  if (glide && !RM) { w.classList.add('glide', 'moving'); clearTimeout(setCam.t); setCam.t = setTimeout(() => w.classList.remove('glide', 'moving'), L.cam.glide + 60); }
+  else w.classList.remove('glide');
+  w.style.transform = 'translate(' + c.tx.toFixed(1) + 'px,' + c.ty.toFixed(1) + 'px) scale(' + c.s.toFixed(4) + ')';
+}
+// The camera: Engine's camera() decides where (the whole map while it fits at 0.55; otherwise whole territories).
+// It moves at most once every L.cam.gap ms, gliding L.cam.glide ms. A piece of Wink's that would land outside
+// the view waits, hidden, for that move; his own words force the move at once.
+const CAM = { last: -1e9, timer: 0, want: null, held: [] };
+const vwh = () => ({ w: innerWidth, h: innerHeight });
+const frameBox = r => ({ x: r.x - 14, y: r.y - 38, w: r.w + 28, h: r.h + 82 });
+function inView(r) { return board.inside(r, board.viewOf(vwh(), cam)); }
+function follow(item, force) {
+  if (!item) return;
+  if (performance.now() - lastHuman < QUIET) { releaseHeld(); return; }
+  const S = board.S;
+  if (S.mode !== 'map') { if (mapView === 'versions' && S.mode !== 'done' && !inView(item)) fitVersions(); releaseHeld(); return; }
+  CAM.want = item;
+  const wait = force ? 0 : Math.max(0, CAM.last + L.cam.gap - performance.now());
+  if (CAM.timer) { if (!force) return; clearTimeout(CAM.timer); }
+  CAM.timer = setTimeout(camMove, Math.max(40, wait));
+}
+function camMove() {
+  CAM.timer = 0;
+  if (performance.now() - lastHuman < QUIET || board.S.mode !== 'map') { releaseHeld(); return; }
+  const c = board.camera(vwh(), cam, CAM.want, null); CAM.want = null;
+  if (c) { setCam(c, true); CAM.last = performance.now(); }
+  setTimeout(releaseHeld, c && !RM ? L.cam.glide * 0.55 : 0);
+}
+const shownNow = extra => it => it === extra || !(els.get(it.id) && els.get(it.id).classList.contains('pre'));
+function holdOrShow(it, el, show) {   // Wink's piece shows as its viewfinder arrives, unless the camera has to bring it in first
+  if (!RM && board.S.mode === 'map' && performance.now() - lastHuman >= QUIET && (!inView(frameBox(it)) || !board.ruleOK(vwh(), cam, shownNow(it)))) { CAM.held.push(show); follow(it); return; }
+  setTimeout(show, RM ? 0 : MOVES.reveal.delay); follow(it);
+}
+function releaseHeld() { const h = CAM.held; CAM.held = []; h.forEach(fn => fn()); }
+function fitVersions() {   // every version whole, as large as the window allows, centred, with GO when it comes
+  const R = board.regionRect(); if (!R) return;
+  setCam(Engine.fitCam(vwh(), Engine.grow(R, 24), L.cam.roughMin, 1.2), true);
+}
+function fitTo(R, minS, maxS) { setCam(Engine.fitCam({ w: innerWidth, h: innerHeight }, Engine.grow(R, 30), minS, maxS), true); }
+
+// ---------- Wink's viewfinders ----------
+const CORNER = {
+  thinker: '<path class="sh" d="M3 21 V12 A9 9 0 0 1 12 3 H21"/><path d="M3 21 V12 A9 9 0 0 1 12 3 H21"/>',
+  skeptic: '<path class="sh" d="M3 21 V9 L9 3 H21"/><path d="M3 21 V9 L9 3 H21"/>',
+  scout: '<path class="sh" d="M3 21 V3 H21 M-3 3 H3 M3 -3 V3"/><path d="M3 21 V3 H21"/><path d="M-4 3 H2 M3 -4 V2"/>',
+};
+const frames = {};
+function frameEl(v) {
+  if (!CORNER[v]) v = 'thinker';
+  if (frames[v]) return frames[v];
+  const el = document.createElement('div'); el.className = 'vf v-' + v;
+  let html = '';
+  for (let i = 0; i < 4; i++) html += '<svg class="co" viewBox="0 0 22 22" width="22" height="22">' + CORNER[v] + '</svg>';
+  html += '<div class="tg">' + v + '</div><div class="cp"></div>';
+  el.innerHTML = html; view.frames.appendChild(el);
+  const F = { el, v, co: [...el.querySelectorAll('.co')], tg: el.querySelector('.tg'), cp: el.querySelector('.cp'), on: false, rect: null };
+  frames[v] = F; return F;
+}
+function frameSet(F, r) {
+  const p = 8, x0 = r.x - p, y0 = r.y - p, x1 = r.x + r.w + p - 22, y1 = r.y + r.h + p - 22;
+  const pos = [[x0, y0, 0], [x1, y0, 90], [x1, y1, 180], [x0, y1, 270]];
+  F.co.forEach((c, i) => { c.style.transform = 'translate(' + pos[i][0] + 'px,' + pos[i][1] + 'px) rotate(' + pos[i][2] + 'deg)'; });
+  F.tg.style.transform = 'translate(' + x0 + 'px,' + (y0 - 25) + 'px)';
+  F.cp.style.transform = 'translate(' + x0 + 'px,' + (r.y + r.h + p + 6) + 'px)';
+}
+function frameTo(v, r) {
+  const F = frameEl(v || board.S.lastVoice);
+  if (!F.on) {
+    const from = F.rect || lastSpineRect() || r;
+    F.co.concat([F.tg, F.cp]).forEach(n => n.style.transition = 'none');
+    frameSet(F, from); void F.el.offsetWidth;
+    F.co.concat([F.tg, F.cp]).forEach(n => n.style.transition = '');
+    F.on = true; F.el.classList.add('on');
+  }
+  F.rect = r; frameSet(F, r);
+}
+function frameOff(v) { const F = frames[v]; if (F) { F.on = false; F.el.classList.remove('on'); F.cp.textContent = ''; } }
+function framesAllOff() { Object.keys(frames).forEach(frameOff); }
+function lastSpineRect() { const s = board.S.spine; return s.length ? s[s.length - 1] : null; }
+
+// ---------- the HUD: the compass and whose move ----------
+function dirAngle(d) { const I = board.S.idea || { x: -L.spineW / 2, y: 0, w: L.spineW, h: 120 }; return Math.atan2((d.y + d.h / 2) - (I.y + I.h / 2), (d.x + d.w / 2) - (I.x + I.w / 2)) * 180 / Math.PI; }
+let weightsNow = {};
+function drawDial() {
+  const g = $('#arcs'); let s = '';
+  for (const d of board.S.dirs) {
+    const a = dirAngle(d), r = 40, a0 = (a - 20) * Math.PI / 180, a1 = (a + 20) * Math.PI / 180;
+    const w = weightsNow[d.id] || { for: 0, against: 0 }; const net = Math.max(0, w.for - w.against);
+    const sw = Math.min(16, 5 + net * 3);
+    const op = d.state.struck ? 0.3 : (board.S.lean && board.S.lean !== d.id ? 0.55 : 1);
+    s += '<path class="arc" stroke="' + RAW[d.dirIndex % RAW.length] + '" stroke-width="' + sw + '" opacity="' + op + '" d="M' + (46 + r * Math.cos(a0)).toFixed(2) + ' ' + (46 + r * Math.sin(a0)).toFixed(2) + ' A' + r + ' ' + r + ' 0 0 1 ' + (46 + r * Math.cos(a1)).toFixed(2) + ' ' + (46 + r * Math.sin(a1)).toFixed(2) + '"/>';
+  }
+  g.innerHTML = s;
+}
+let needleAt = null;
+function swingNeedle(to, changed) {
+  const n = $('#needle'), d = board.S.items.get(to); if (!d) return;
+  let a = dirAngle(d);
+  if (needleAt == null) { n.style.opacity = 1; n.style.transform = 'rotate(' + a + 'deg)'; anim(n, [{ transform: 'rotate(' + a + 'deg) scale(0)' }, { transform: 'rotate(' + a + 'deg) scale(1)' }], { duration: 420, easing: MOVES.lean.ease }); needleAt = a; return; }
+  let delta = ((a - needleAt) % 360 + 540) % 360 - 180; const target = needleAt + delta;
+  n.style.transform = 'rotate(' + target + 'deg)';
+  anim(n, [{ transform: 'rotate(' + needleAt + 'deg)' }, { transform: 'rotate(' + (target + Math.sign(delta || 1) * 14) + 'deg)', offset: 0.62 }, { transform: 'rotate(' + target + 'deg)' }], { duration: MOVES.lean.ms, easing: 'cubic-bezier(.45,0,.3,1)' });
+  needleAt = target;
+}
+// a change of lean sends a ring out from the hub that now leads
+function ping(r, delay) {
+  if (RM || !r) return;
+  const d = document.createElement('div'); d.className = 'ping'; const R = Math.max(r.w, r.h);
+  d.style.width = d.style.height = R + 'px'; d.style.left = (r.x + r.w / 2 - R / 2) + 'px'; d.style.top = (r.y + r.h / 2 - R / 2) + 'px';
+  view.frames.appendChild(d);
+  const a = d.animate([{ transform: 'scale(.55)', opacity: 0 }, { transform: 'scale(.6)', opacity: 1, offset: .05 }, { transform: 'scale(2.3)', opacity: 0 }], { duration: 1000, delay: delay || 0, easing: 'cubic-bezier(.2,.7,.3,1)', fill: 'backwards' });
+  a.onfinish = () => d.remove();
+}
+function setTurn(t1, t2, yours) {
+  const h = $('#hud-turn'); h.querySelector('.t1').textContent = t1; if (t2 != null) h.querySelector('.t2').textContent = t2; h.classList.toggle('yours', !!yours);
+}
+
+// ---------- marks drawn on a card ----------
+function wobble(x0, x1, y, seed) {
+  let s = seed % 9973 + 7; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  const n = 6, pts = []; for (let i = 0; i <= n; i++) pts.push([x0 + (x1 - x0) * i / n, y + (rnd() - 0.5) * 6 + (i === 0 ? 2 : 0)]);
+  let d = 'M' + pts[0][0].toFixed(1) + ' ' + pts[0][1].toFixed(1);
+  for (let i = 1; i < pts.length; i++) { const p = pts[i - 1], q = pts[i]; d += ' Q' + p[0].toFixed(1) + ' ' + p[1].toFixed(1) + ' ' + ((p[0] + q[0]) / 2).toFixed(1) + ' ' + ((p[1] + q[1]) / 2).toFixed(1); }
+  return d + ' L' + pts[n][0].toFixed(1) + ' ' + pts[n][1].toFixed(1);
+}
+function drawStrike(it, m) {
+  const el = els.get(it.id); if (!el) return;
+  el.classList.add('struck');
+  const face = el.querySelector('.face'), svg = el.querySelector('.mk'); if (!svg) return;
+  const t = el.querySelector('.hm, .tx, .q, .val, .rn, .media') || face;
+  const y = t.offsetTop + Math.min(t.offsetHeight / 2, 40), x0 = 10, x1 = it.w - 10;
+  const mine = m.by === 'you', onBlack = it.by === 'you' || (it.state.taken && it.type !== 'direction');
+  const p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  p.setAttribute('d', mine ? wobble(x0, x1, y, it.n * 31 + 5) : 'M' + x0 + ' ' + y + ' L' + x1 + ' ' + y);
+  p.setAttribute('fill', 'none'); p.setAttribute('stroke-linecap', 'round');
+  const caption = it.type === 'note' && it.by === 'wink' && !it.state.taken;
+  p.setAttribute('stroke', mine ? (onBlack ? '#fff' : '#0b0c0f') : (onBlack || (caption && it.terr === 'ground') ? '#fff' : caption ? '#17181d' : '#2c3c9f'));
+  p.setAttribute('stroke-width', mine ? 7 : 3.2);
+  if (mine && !onBlack) { const halo = p.cloneNode(); halo.setAttribute('stroke', '#fff'); halo.setAttribute('stroke-width', 11); svg.appendChild(halo); drawIn(halo); }
+  svg.appendChild(p); drawIn(p);
+  // a strike knocks the piece sideways as the line goes through: nothing else moves like this
+  anim(face, [{ transform: 'translateX(0)' }, { transform: 'translateX(7px) rotate(.6deg)', offset: .35 }, { transform: 'translateX(-3px)', offset: .7 }, { transform: 'none' }], { duration: 340, delay: MOVES.strike.ms * 0.45, easing: 'ease-out' });
+  const who = mine ? (m.from === 'hand' ? 'you struck it, by hand' : 'you struck it' + (lineOf(m.from) ? ' · line ' + lineOf(m.from) : '')) : 'struck by Wink' + (m.voice ? ' (' + m.voice + ')' : '');
+  setFoot(it, esc(who) + (m.why ? ': ' + esc(m.why) : '') + (m.local ? ' <span class="pend"></span>' : ''));
+}
+function drawIn(p) {
+  if (RM || !p.getTotalLength) return;
+  const len = p.getTotalLength(); p.style.strokeDasharray = len;
+  const a = p.animate([{ strokeDashoffset: len }, { strokeDashoffset: 0 }], { duration: MOVES.strike.ms, easing: 'cubic-bezier(.3,0,.2,1)', fill: 'backwards' });
+  a.onfinish = () => { p.style.strokeDasharray = ''; };
+}
+function drawDoubt(it, m) {
+  const el = els.get(it.id); if (!el) return;
+  el.classList.add('doubted');
+  const face = el.querySelector('.face'); let b = face.querySelector('.db');
+  if (!b) { b = document.createElement('div'); b.className = 'db'; b.textContent = '?'; face.appendChild(b); }
+  b.classList.toggle('you', m.by === 'you');
+  anim(b, [{ transform: 'scale(0) rotate(-30deg)' }, { transform: 'scale(1.25) rotate(6deg)', offset: .6 }, { transform: 'scale(1) rotate(0)' }], { duration: 420, easing: 'ease-out' });
+  anim(face, [{ transform: 'rotate(0)' }, { transform: 'rotate(1.6deg)', offset: .45 }, { transform: 'rotate(0)' }], { duration: MOVES.doubt.ms, easing: 'ease-in-out' });
+  const who = m.by === 'you' ? (m.from === 'hand' ? 'you doubt it, by hand' : 'you doubt it' + (lineOf(m.from) ? ' · line ' + lineOf(m.from) : '')) : 'in doubt' + (m.voice ? ' (' + m.voice + ')' : '');
+  setFoot(it, esc(who) + (m.why ? ': ' + esc(m.why) : ''));
+}
+function drawFirm(it, m) {
+  const el = els.get(it.id); if (!el) return;
+  const face = el.querySelector('.face');
+  anim(face, [{ transform: 'translateY(0) scale(1)' }, { transform: 'translateY(3px) scale(.985)', offset: .4 }, { transform: 'translateY(0) scale(1)' }], { duration: MOVES.firm.ms, easing: 'ease-out' });
+  setTimeout(() => el.classList.add('firm'), RM ? 0 : MOVES.firm.ms * 0.4);
+  setFoot(it, 'firmed' + (m.because ? ' by “' + esc(short(labelOf(m.because), 30)) + '”' : ''));
+}
+function drawTake(it, m) {
+  const el = els.get(it.id); if (!el) return;
+  const face = el.querySelector('.face');
+  const done = () => { el.classList.add('taken'); setFoot(it, 'Wink offered it · <span class="ok">you took it' + (m.from === 'hand' ? ', by hand' : lineOf(m.from) ? ' · line ' + lineOf(m.from) : '') + '</span>'); };
+  if (RM || !face.animate) { done(); return; }
+  face.animate([{ transform: 'perspective(700px) rotateY(0)' }, { transform: 'perspective(700px) rotateY(90deg)' }], { duration: MOVES.take.ms / 2, easing: 'ease-in' }).onfinish = () => {
+    done(); face.animate([{ transform: 'perspective(700px) rotateY(-90deg)' }, { transform: 'perspective(700px) rotateY(0)' }], { duration: MOVES.take.ms / 2, easing: 'cubic-bezier(.2,.9,.3,1.2)' });
+  };
+}
+function drawPick(it, m) {
+  const el = els.get(it.id); if (!el) return;
+  el.classList.add('picked');
+  const face = el.querySelector('.face'); let b = face.querySelector('.pk');
+  if (!b) { b = document.createElement('div'); b.className = 'pk'; face.appendChild(b); }
+  b.textContent = m.by === 'you' ? 'your pick' : 'picked';
+  anim(b, [{ transform: 'scale(1.9) rotate(-8deg)', opacity: 0 }, { transform: 'scale(1) rotate(0)', opacity: 1 }], { duration: MOVES.stamp.ms, easing: 'cubic-bezier(.3,1.4,.5,1)' });
+  setFoot(it, '<span class="ok">' + (m.from === 'hand' ? 'you picked it, by hand' : 'you picked it' + (lineOf(m.from) ? ' · line ' + lineOf(m.from) : '')) + '</span>');
+}
+
+// ---------- arrivals ----------
+function wordsRise(t) {
+  if (!t || RM) return;
+  const words = t.textContent.split(/(\s+)/); t.textContent = '';
+  let k = 0;
+  for (const w of words) { if (/^\s+$/.test(w)) { t.appendChild(document.createTextNode(w)); continue; } const s = document.createElement('span'); s.textContent = w; s.style.display = 'inline-block'; t.appendChild(s); anim(s, [{ transform: 'translateY(6px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: MOVES.words.ms, delay: 60 + k++ * MOVES.words.stagger, easing: 'ease-out' }); }
+}
+function drawStrokes(svg) {
+  if (!svg || RM) { fadeRM(svg); return; }
+  const parts = [...svg.querySelectorAll('path,line,polyline,polygon,circle,ellipse,rect')].filter(e => !e.closest('defs,clipPath,mask,pattern'));
+  const n = parts.length; if (!n) return;
+  const total = MOVES.draw.ms, per = Math.max(160, Math.min(420, total / n * 2));
+  parts.forEach((e, i) => {
+    const delay = n > 1 ? i * (total - per) / (n - 1) : 0;
+    const cs = getComputedStyle(e);
+    const stroked = cs.stroke && cs.stroke !== 'none' && parseFloat(cs.strokeWidth) > 0;
+    const filled = cs.fill && cs.fill !== 'none' && cs.fillOpacity !== '0';
+    let len = 0; try { len = e.getTotalLength(); } catch (_) {}
+    if (stroked && len > 0) {
+      const keep = e.style.strokeDasharray; e.style.strokeDasharray = len;
+      e.animate([{ strokeDashoffset: len }, { strokeDashoffset: 0 }], { duration: per * 1.5, delay, easing: 'ease-out', fill: 'backwards' }).onfinish = () => { e.style.strokeDasharray = keep; };
+    }
+    if (filled || !stroked) e.animate([{ opacity: 0 }, { opacity: 1 }], { duration: per, delay: delay + (stroked ? per * 0.7 : 0), easing: 'ease-out', fill: 'backwards' });
+  });
+}
+function countUp(el, value) {
+  const raw = String(value); const m = /^([^\d-]*)(-?[\d,]*\.?\d+)(.*)$/.exec(raw);
+  if (!el || !m || RM) return;
+  const num = parseFloat(m[2].replace(/,/g, '')); if (!isFinite(num) || num === 0) return;
+  const dec = (m[2].split('.')[1] || '').length, comma = m[2].includes(',');
+  const t0 = performance.now();
+  const fmt = v => m[1] + (comma ? v.toLocaleString('en-US', { minimumFractionDigits: dec, maximumFractionDigits: dec }) : v.toFixed(dec)) + m[3];
+  (function step(now) { const k = Math.min(1, (now - t0) / MOVES.count.ms), e = 1 - Math.pow(1 - k, 3); el.textContent = k < 1 ? fmt(num * e) : raw; if (k < 1) requestAnimationFrame(step); })(t0);
+}
+function arrive(it, el, isFill) {
+  const face = el.querySelector('.face'); if (!face) return;
+  if (it.by === 'you') return;   // his marks land at once, unanimated
+  if (RM) { fadeRM(face); return; }
+  const t = it.type;
+  if (t === 'note' || t === 'ask') {
+    anim(face, [{ transform: 'scale(.94)', opacity: 0 }, { transform: 'scale(1)', opacity: 1 }], { duration: MOVES.arrive.ms, easing: MOVES.arrive.ease });
+    wordsRise(face.querySelector('.tx'));
+  } else if (t === 'direction') {
+    anim(face, [{ transform: 'translateY(14px) scaleY(.4)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: MOVES.raise.ms, easing: MOVES.raise.ease });
+    const nm = face.querySelector('.nm'); if (nm) anim(nm, [{ letterSpacing: '.18em', opacity: 0 }, { letterSpacing: '.005em', opacity: 1 }], { duration: 520, delay: 120, easing: 'ease-out' });
+  } else if (t === 'clip' || t === 'number' || t === 'chart' || t === 'photo') {
+    anim(face, [{ transform: 'translateY(-28px) rotate(-2.4deg)', opacity: 0 }, { transform: 'translateY(3px) rotate(.4deg)', opacity: 1, offset: .7 }, { transform: 'none', opacity: 1 }], { duration: MOVES.land.ms, easing: MOVES.land.ease });
+    face.querySelectorAll('.src, .cr, .chk, .basis').forEach(s => anim(s, [{ clipPath: 'inset(0 100% 0 0)' }, { clipPath: 'inset(0 0 0 0)' }], { duration: MOVES.source.ms, delay: MOVES.land.ms * .6 + MOVES.source.delay, easing: 'steps(14, end)' }));
+    if (t === 'number') countUp(face.querySelector('.val'), it.ev.value);
+    if (t === 'chart') face.querySelectorAll('.bar').forEach((b, i) => anim(b, [{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], { duration: MOVES.bars.ms, delay: 260 + i * MOVES.bars.stagger, easing: 'ease-out' }));
+    if (t === 'photo') { const img = face.querySelector('img'); if (img) { const go = () => anim(img, [{ filter: 'blur(10px)', transform: 'scale(1.04)' }, { filter: 'blur(0)', transform: 'scale(1)' }], { duration: MOVES.resolve.ms, easing: 'ease-out' }); if (img.complete) go(); else img.addEventListener('load', go, { once: true }); } }
+  } else if (t === 'draw') {
+    anim(face, [{ transform: 'scale(.96)', opacity: 0 }, { transform: 'scale(1)', opacity: 1 }], { duration: MOVES.arrive.ms, easing: MOVES.arrive.ease });
+    drawStrokes(face.querySelector('.media svg'));
+  } else if (t === 'rough') {
+    anim(face, [{ transform: 'translateY(-60px) rotate(-1.6deg)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: MOVES.drop.ms, easing: MOVES.drop.ease });
+    drawStrokes(face.querySelector('.media svg'));
+  }
+}
+function fitTight(it, el) {
+  const face = el.querySelector('.face'); if (!face) return;
+  for (const c of ['tight', 'tighter']) { if (face.scrollHeight <= it.h + 1) return; el.classList.add(c); }
+  if (face.scrollHeight > it.h + 1) face.style.overflow = 'hidden';
+}
+
+function putCard(it) {
+  const el = els.get(it.id) || build(it);
+  el.style.width = it.w + 'px'; el.style.height = it.h + 'px';
+  el.style.transform = 'translate(' + it.x + 'px,' + it.y + 'px)';
+  view.cards.appendChild(el);
+  if (it.type === 'number') fitValue(el);
+  return el;
+}
+function mapClass(it, el) {
+  const S = board.S;
+  el.classList.toggle('m-map', it.terr !== 'roughs' && it.terr !== 'spine' && !(S.picked && it.terr === S.picked.id));
+  el.classList.toggle('m-chosen', !!(S.picked && it.terr === S.picked.id && it.type !== 'direction'));
+}
+function voiceOf(it) { return CORNER[it.voice] ? it.voice : board.S.lastVoice; }
+
+// ---------- the effects ----------
+function run(f) {
+  const S = board.S;
+  switch (f.fx) {
+    case 'place': {
+      const it = f.it, el = putCard(it); if (S.mode !== 'map') mapClass(it, el);
+      if (it.type === 'title') break;
+      addPad(it, it.by !== 'you');
+      if (it.by === 'you') { follow(it, !inView(it) || (S.mode === 'map' && !board.ruleOK(vwh(), cam, shownNow(it)))); break; }
+      frameTo(voiceOf(it), it);
+      el.classList.add('pre');
+      holdOrShow(it, el, () => { el.classList.remove('pre'); arrive(it, el, false); });
+      if (it.type === 'direction') drawDial();
+      break;
+    }
+    case 'reserve': {
+      const it = f.it, el = putCard(it);
+      if (it.type === 'direction') addPad(it, true);
+      frameTo(voiceOf(it), it);
+      el.classList.add('pre');
+      holdOrShow(it, el, () => { el.classList.remove('pre'); const face = el.querySelector('.face'); anim(face, [{ opacity: 0, transform: 'scale(1.06)' }, { opacity: 1, transform: 'none' }], { duration: MOVES.hold.ms, easing: 'ease-out' }); });
+      break;
+    }
+    case 'fill': {
+      const it = f.it; const el = build(it); putCard(it); fitTight(it, el);
+      addPad(it, true);
+      if (it.by !== 'you') frameTo(voiceOf(it), it);
+      if (!el.classList.contains('pre')) arrive(it, el, true);
+      if (it.type === 'direction') drawDial();
+      if (S.mode !== 'map') mapClass(it, el);
+      break;
+    }
+    case 'link': drawLink(f.lk, f.a, f.b, true); if (f.lk.by !== 'you') frameTo(CORNER[f.lk.voice] ? f.lk.voice : S.lastVoice, f.b); break;
+    case 'repack': {   // the versions close up where one was let go: each slides to its new place
+      for (const it of f.moved) {
+        const el = els.get(it.id); if (!el) continue;
+        const from = el.style.transform; el.style.transform = 'translate(' + it.x + 'px,' + it.y + 'px)';
+        anim(el, [{ transform: from }, { transform: el.style.transform }], { duration: 620, easing: 'cubic-bezier(.45,0,.25,1)' });
+      }
+      for (const lk of f.links) drawLink(lk, S.items.get(lk.from), S.items.get(lk.to), false);
+      if (mapView === 'versions') setTimeout(fitVersions, RM ? 0 : 200);
+      break;
+    }
+    case 'strike': {
+      const it = f.it;
+      const go = () => { drawStrike(it, f.m); paintTerr(); drawDial(); for (const lk of S.links) if (lk.from === it.id || lk.to === it.id) { const g = linkEls.get(lk.id); if (g) g.classList.add('dim'); } };
+      if (f.m.by === 'you') go(); else { frameTo(CORNER[f.m.voice] ? f.m.voice : S.lastVoice, it); setTimeout(go, RM ? 0 : 220); }
+      break;
+    }
+    case 'doubt': { const it = f.it; if (f.m.by === 'you') drawDoubt(it, f.m); else { frameTo(CORNER[f.m.voice] ? f.m.voice : S.lastVoice, it); setTimeout(() => drawDoubt(it, f.m), RM ? 0 : 220); } break; }
+    case 'firm': { const it = f.it; if (f.m.by !== 'you') frameTo(CORNER[f.m.voice] ? f.m.voice : S.lastVoice, it); setTimeout(() => drawFirm(it, f.m), RM ? 0 : 200); break; }
+    case 'take': drawTake(f.it, f.m); break;
+    case 'pick': { drawPick(f.it, f.m); if (f.it.type === 'rough') roughChosen(f.it, f.focus); break; }
+    case 'confirm': { const el = els.get(f.it.id); const ft = el && el.querySelector('.ft'); if (ft && !/✓/.test(ft.textContent)) ft.insertAdjacentHTML('beforeend', ' <span class="ok">✓ sent</span>'); break; }
+    case 'weights': {
+      weightsNow = f.w;
+      for (const id in f.w) { const el = els.get(id); if (!el) continue; const a = el.querySelector('.nf'), b = el.querySelector('.na'); if (a && a.textContent !== String(f.w[id].for)) { a.textContent = f.w[id].for; anim(a, [{ transform: 'translateY(-6px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 260 }); } if (b && b.textContent !== String(f.w[id].against)) { b.textContent = f.w[id].against; anim(b, [{ transform: 'translateY(-6px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 260 }); } }
+      drawDial(); break;
+    }
+    case 'dirs': drawDial(); break;
+    case 'lean': {
+      const to = S.items.get(f.to);
+      swingNeedle(f.to, f.changed); paintTerr(); drawDial();
+      for (const d of S.dirs) { const el = els.get(d.id); const sl = el && el.querySelector('.leanslot'); if (!sl) continue; if (d.id === f.to) { sl.innerHTML = '<span>Wink leans here</span>'; anim(sl.firstChild, [{ transform: 'scaleX(0)', opacity: 0 }, { transform: 'scaleX(1)', opacity: 1 }], { duration: 360, delay: f.changed ? 380 : 0, easing: 'ease-out' }); } else sl.innerHTML = ''; }
+      const lt = $('#lean-txt'); lt.querySelector('.l1').textContent = f.changed ? 'Wink now leans' : 'Wink leans';
+      lt.querySelector('.l2').textContent = to ? to.name : ''; lt.querySelector('.l3').textContent = f.why ? '“' + f.why + '”' : '';
+      lt.querySelector('.l2').style.color = to ? RAW[to.dirIndex % RAW.length] : '';
+      if (f.changed) anim($('#hud-lean'), [{ transform: 'translateX(0)' }, { transform: 'translateX(10px)' }, { transform: 'translateX(-4px)' }, { transform: 'none' }], { duration: 520, delay: 300, easing: 'ease-out' });
+      if (to) { frameTo(CORNER[f.voice] ? f.voice : S.lastVoice, to); ping(to, f.changed ? 280 : 0); }
+      break;
+    }
+    case 'turn': {
+      const yours = f.state === 'yours';
+      setTurn(yours ? 'your move' : 'Wink’s turn', yours ? (FILE ? 'playback: the field is hidden' : 'say it below, or put your hand on any piece') : null, yours);
+      $('#field').classList.toggle('yours', yours && S.mode !== 'done');
+      if (yours) framesAllOff();
+      break;
+    }
+    case 'status': {
+      const F = frameEl(f.voice);
+      if (f.text) { if (!F.on) frameTo(F.v, F.rect || lastSpineRect() || { x: -150, y: 0, w: 300, h: 100 }); F.cp.textContent = f.text; setTurn('Wink’s turn', f.voice + ': ' + f.text, false); }
+      else { for (const k in frames) frames[k].cp.textContent = ''; $('#hud-turn .t2').textContent = ''; }
+      break;
+    }
+    case 'act2': enterAct2(f); break;
+    case 'go': finish(f); break;
+    case 'faceHold': {
+      const el = els.get(f.hub.id), hm = el && el.querySelector('.hm');
+      if (hm && !hm.querySelector('.hold')) { const h = document.createElement('div'); h.className = 'hold'; h.textContent = 'held for ' + (HELD[f.kind] || 'a picture'); hm.appendChild(h); anim(h, [{ opacity: 0, transform: 'scale(1.05)' }, { opacity: 1, transform: 'none' }], { duration: MOVES.hold.ms }); }
+      frameTo(CORNER[f.voice] ? f.voice : S.lastVoice, f.hub); follow(f.hub);
+      break;
+    }
+    case 'faceRelease': { const el = els.get(f.hub.id), h = el && el.querySelector('.hm .hold'); if (h) { if (f.why) h.textContent = f.why; setTimeout(() => h.remove(), f.why && !RM ? 1100 : 0); } break; }
+    case 'face': {
+      const hub = f.hub, it = f.it, el = els.get(hub.id); if (!el) break;
+      els.set(it.id, el);
+      const hm = el.querySelector('.hm'), fc = hm && hm.querySelector('.fc'); if (!fc) break;
+      const old = hm.querySelector('.hold'); if (old) old.remove();
+      const e = it.ev;
+      if (it.type === 'photo') {
+        fc.classList.add('ph'); fc.innerHTML = '<img alt="' + esc(e.caption) + '" src="' + esc(e.src) + '" decoding="async"><div class="fcr">' + credit(e) + '</div>';
+        const img = fc.querySelector('img'); img.addEventListener('error', () => { img.outerHTML = '<div class="gone">the photograph did not load</div>'; }, { once: true });
+      } else svgInto(fc, e.svg);
+      el.classList.add('has-face'); if (e.caption) el.title = e.caption;
+      frameTo(voiceOf(it), hub);
+      // the face: the picture opens down from the top of the hub and draws itself; the name drops into the band
+      setTimeout(() => {
+        if (RM) { fadeRM(fc); return; }
+        anim(fc, [{ clipPath: 'inset(0 0 100% 0)' }, { clipPath: 'inset(0 0 0 0)' }], { duration: 440, easing: 'cubic-bezier(.3,0,.2,1)' });
+        if (it.type === 'photo') { const img = fc.querySelector('img'); if (img) anim(img, [{ filter: 'blur(10px)', transform: 'scale(1.05)' }, { filter: 'blur(0)', transform: 'scale(1)' }], { duration: MOVES.resolve.ms, delay: 200, easing: 'ease-out' }); }
+        else drawStrokes(fc.querySelector('svg'));
+        const nm = el.querySelector('.band .nm'); if (nm) anim(nm, [{ transform: 'translateY(-70px) scale(1.25)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 560, delay: 160, easing: MOVES.raise.ease });
+      }, RM ? 0 : MOVES.reveal.delay);
+      follow(hub);
+      break;
+    }
+    case 'holdLater': setTimeout(() => handle({ type: '__hold', id: f.id }), f.wait); break;
+    case 'unhold': {
+      const g = ghosts.get(f.it.id) || (els.get(f.it.id) && els.get(f.it.id)._item === f.it ? els.get(f.it.id) : null);
+      ghosts.delete(f.it.id); if (els.get(f.it.id) === g) els.delete(f.it.id);
+      const pad = pads.get(f.it.id); if (pad && !board.S.items.has(f.it.id)) { pads.delete(f.it.id); pad.remove(); }
+      if (g) {
+        const hl = g.querySelector('.hl'); if (f.why && hl) hl.textContent = f.why;   // what the engine says happened to it
+        setTimeout(() => { const a = anim(g.querySelector('.face'), [{ transform: 'scale(1)', opacity: 1 }, { transform: 'scale(.85)', opacity: 0 }], { duration: 240, easing: 'ease-in', fill: 'forwards' }); if (a) a.onfinish = () => g.remove(); else g.remove(); }, f.why && !RM ? 1100 : 0);
+      }
+      break;
+    }
+    case 'lapse': { const el = els.get(f.it.id); if (el) { el.style.opacity = .45; const hl = el.querySelector('.hl'); if (hl) hl.textContent = HELD[f.it.ev.kind] ? HELD[f.it.ev.kind] + ' did not arrive' : 'did not arrive'; } break; }
+    case 'reset': resetBoard(); break;
+    case 'rename': { const el = els.get(f.from); if (el) { els.delete(f.from); els.set(f.it.id, el); el.dataset.id = f.it.id; } setFoot(f.it, '<span class="ok">✓ heard</span>'); break; }
+  }
+}
+
+// &debug=1: what the camera believes, drawn over what the screen shows
+function debugDraw() {
+  if (!DEBUG) return;
+  let box = $('#dbg-box'), txt = $('#dbg-txt');
+  if (!box) { box = document.createElement('div'); box.id = 'dbg-box'; view.frames.appendChild(box); txt = document.createElement('div'); txt.id = 'dbg-txt'; document.body.appendChild(txt); }
+  const v = vwh(), e = board.eff(v), V = board.viewOf(v, cam), F = dbgFramed;
+  if (F) { box.style.transform = 'translate(' + F.x + 'px,' + F.y + 'px)'; box.style.width = F.w + 'px'; box.style.height = F.h + 'px'; box.style.borderWidth = (2 / cam.s) + 'px'; }
+  // how much of the free window the pieces' fields really cover, by sampling the screen every 8 px
+  const shown = board.S.order.filter(it => { const el = els.get(it.id); return el && el.isConnected && !el.classList.contains('pre') && it.terr !== 'roughs'; });
+  let hit = 0, tot = 0;
+  for (let y = e.y + 4; y < e.y + e.h; y += 8) for (let x = e.x + 4; x < e.x + e.w; x += 8) {
+    tot++; const wx = (x - cam.tx) / cam.s, wy = (y - cam.ty) / cam.s;
+    for (const it of shown) if (wx >= it.x - L.pad && wx <= it.x + it.w + L.pad && wy >= it.y - L.pad && wy <= it.y + it.h + L.pad) { hit++; break; }
+  }
+  // does each card stand on screen where the engine believes it is?
+  let off = 0, cut = 0;
+  for (const it of shown) {
+    const r = els.get(it.id).getBoundingClientRect(), ex = it.x * cam.s + cam.tx, ey = it.y * cam.s + cam.ty;
+    if (Math.abs(r.left - ex) > 3 || Math.abs(r.top - ey) > 3 || Math.abs(r.width - it.w * cam.s) > 3 || Math.abs(r.height - it.h * cam.s) > 3) off++;
+    if (r.right > 0 && r.left < v.w && r.bottom > 0 && r.top < v.h && (r.left < 0 || r.top < 0 || r.right > v.w || r.bottom > v.h)) cut++;
+  }
+  let bb = 0; if (F) { const x0 = Math.max(e.x, F.x * cam.s + cam.tx), y0 = Math.max(e.y, F.y * cam.s + cam.ty), x1 = Math.min(e.x + e.w, (F.x + F.w) * cam.s + cam.tx), y1 = Math.min(e.y + e.h, (F.y + F.h) * cam.s + cam.ty); bb = Math.max(0, x1 - x0) * Math.max(0, y1 - y0) / (e.w * e.h); }
+  txt.textContent = 'window ' + v.w + '×' + v.h + ' · free ' + Math.round(e.w) + '×' + Math.round(e.h) + ' at ' + Math.round(e.x) + ',' + Math.round(e.y) +
+    ' · camera s ' + cam.s.toFixed(3) + ' tx ' + Math.round(cam.tx) + ' ty ' + Math.round(cam.ty) + ' · ' + (dbgMode || '—') +
+    (F ? ' · framed ' + Math.round(F.w) + '×' + Math.round(F.h) + ' world = ' + Math.round(F.w * cam.s) + '×' + Math.round(F.h * cam.s) + ' px' : '') +
+    ' · outline covers ' + Math.round(bb * 100) + '% of free, fields ' + Math.round(100 * hit / Math.max(1, tot)) + '%' +
+    ' · shown ' + shown.length + ', waiting ' + CAM.held.length + ' · cut by window ' + cut + ' · off from engine ' + off;
+}
+if (DEBUG) setInterval(debugDraw, 1000);
+// a new session began on the engine: start again from a clear ground
+function resetBoard() {
+  board = Engine.create({ measure: measureItem, view: () => ({ w: innerWidth, h: innerHeight }) });
+  for (const k of ['terr', 'links', 'cards', 'frames']) view[k].innerHTML = '';
+  els.clear(); pads.clear(); terrG.clear(); linkEls.clear(); ghosts.clear();
+  for (const k in frames) delete frames[k];
+  view.world.classList.remove('act2', 'done'); mapView = 'map'; weightsNow = {}; needleAt = null;
+  $('#needle').style.opacity = 0; $('#arcs').innerHTML = '';
+  const lt = $('#lean-txt'); lt.querySelector('.l1').textContent = 'Wink leans'; lt.querySelector('.l2').textContent = 'not yet'; lt.querySelector('.l2').style.color = ''; lt.querySelector('.l3').textContent = '';
+  $('#b-map').hidden = true; $('#b-versions').hidden = true;
+  $('#field').classList.remove('closed'); $('#say').placeholder = 'say it here, or in the terminal';
+  setTurn('a new session', 'say a rough idea, here or in the terminal', true);
+  setCam(Engine.fitCam({ w: innerWidth, h: innerHeight }, { x: -L.spineW / 2 - 40, y: -160, w: L.spineW + 80, h: 420 }, 0.8, 1), false);
+}
+function drawLink(lk, A, B, animate) {
+  const ns = 'http://www.w3.org/2000/svg';
+  const old = linkEls.get(lk.id); if (old) { old.remove(); if (old._lb) old._lb.remove(); }
+      const g = document.createElementNS(ns, 'g'); g.setAttribute('class', 'lk k-' + lk.kind);
+      const cs = document.createElementNS(ns, 'path'); cs.setAttribute('class', 'case'); cs.setAttribute('d', lk.d);
+      const co = document.createElementNS(ns, 'path'); co.setAttribute('class', 'core'); co.setAttribute('d', lk.d);
+      if (lk.kind === 'leads') co.setAttribute('stroke-dasharray', '8 6');
+      g.appendChild(cs); g.appendChild(co);
+      const sm = lk.samples, e1 = sm[sm.length - 1], e0 = sm[Math.max(0, sm.length - 2)];
+      const ang = Math.atan2(e1.y - e0.y, e1.x - e0.x), ca = Math.cos(ang), sa = Math.sin(ang);
+      let end;
+      if (lk.kind === 'supports') { end = document.createElementNS(ns, 'circle'); end.setAttribute('cx', e1.x); end.setAttribute('cy', e1.y); end.setAttribute('r', 5.5); end.setAttribute('class', 'end'); }
+      else if (lk.kind === 'cuts') { end = document.createElementNS(ns, 'path'); end.setAttribute('class', 'endbar'); end.setAttribute('d', 'M' + (e1.x - sa * 9).toFixed(1) + ' ' + (e1.y + ca * 9).toFixed(1) + ' L' + (e1.x + sa * 9).toFixed(1) + ' ' + (e1.y - ca * 9).toFixed(1)); }
+      else { end = document.createElementNS(ns, 'path'); end.setAttribute('class', 'end'); const bx = e1.x - ca * 13, by = e1.y - sa * 13; end.setAttribute('d', 'M' + e1.x.toFixed(1) + ' ' + e1.y.toFixed(1) + ' L' + (bx - sa * 6.5).toFixed(1) + ' ' + (by + ca * 6.5).toFixed(1) + ' L' + (bx + sa * 6.5).toFixed(1) + ' ' + (by - ca * 6.5).toFixed(1) + ' Z'); }
+      g.appendChild(end); view.links.appendChild(g); linkEls.set(lk.id, g);
+      if (animate && !RM && co.getTotalLength) {
+        const len = co.getTotalLength();
+        for (const p of [cs, co]) { const keep = p.getAttribute('stroke-dasharray'); p.style.strokeDasharray = len; p.animate([{ strokeDashoffset: len }, { strokeDashoffset: 0 }], { duration: MOVES.link.ms, easing: 'cubic-bezier(.45,0,.25,1)', fill: 'backwards' }).onfinish = () => { p.style.strokeDasharray = keep || ''; }; }
+        end.animate([{ opacity: 0, transform: 'scale(0)' }, { opacity: 1, transform: 'scale(1)' }], { duration: 200, delay: MOVES.link.ms - 40, fill: 'backwards' });
+        end.style.transformBox = 'fill-box'; end.style.transformOrigin = 'center';
+        for (const it of [A, B]) { const c = els.get(it.id); const fc = c && c.querySelector('.face'); if (fc) anim(fc, [{ transform: 'scale(1)' }, { transform: 'scale(1.03)' }, { transform: 'scale(1)' }], { duration: 300, delay: it === A ? 0 : MOVES.link.ms, easing: 'ease-out' }); }
+      }
+      if (lk.labelRect) {
+        const lb = document.createElement('div'); lb.className = 'lbl'; lb.textContent = lk.label; lb.style.width = lk.labelRect.w + 'px';
+        lb.style.transform = 'translate(' + lk.labelRect.x + 'px,' + lk.labelRect.y + 'px)'; view.cards.appendChild(lb); g._lb = lb;
+        anim(lb, [{ opacity: 0 }, { opacity: 1 }], { duration: 200, delay: MOVES.link.ms * .5 });
+      }
+}
+function enterAct2(f) {
+  const S = board.S;
+  const title = putCard(f.title); build(f.title); title.style.height = 'auto';
+  setTimeout(() => {
+    view.world.classList.add('act2');
+    for (const it of S.order) { const el = els.get(it.id); if (el) mapClass(it, el); }
+    paintTerr();
+    $('#b-map').hidden = false; $('#b-versions').hidden = false; mapView = 'versions';
+    lastHuman = -1e9;
+    fitVersions();
+    anim(title, [{ transform: title.style.transform + ' translateY(20px)', opacity: 0 }, { transform: title.style.transform, opacity: 1 }], { duration: 600, delay: 400, easing: 'ease-out' });
+  }, RM ? 0 : 650);
+}
+function roughChosen(it, focus) {
+  const S = board.S;
+  for (const r of S.order) if (r.type === 'rough' && r !== it) { const el = els.get(r.id); if (el) { el.style.opacity = .5; } }
+  lastHuman = -1e9; mapView = 'versions'; setTimeout(fitVersions, RM ? 0 : 300);
+}
+function finish(f) {
+  const S = board.S;
+  const el = putCard(f.it);
+  view.world.classList.add('done'); el.classList.add('keep');
+  for (const r of S.order) if (r.type === 'rough') { const c = els.get(r.id); if (c) c.style.opacity = ''; }
+  if (f.chosen) { const c = els.get(f.chosen.id); if (c) { c.classList.add('keep'); c.style.opacity = ''; } }
+  paintTerr(); framesAllOff();
+  setTurn('you said go', 'the thinking ends here', true);
+  $('#field').classList.add('closed'); $('#field').classList.remove('yours'); $('#say').placeholder = 'you said go';
+  lastHuman = -1e9; mapView = 'versions'; setTimeout(fitVersions, RM ? 0 : 200);
+}
+
+// ---------- the stream in ----------
+function handle(ev) {
+  let fx; try { fx = board.apply(ev); } catch (e) { console.error('D2 could not take', ev, e); return; }
+  for (const f of fx) { try { run(f); } catch (e) { console.error('D2 could not draw', f.fx, e); } }
+}
+function problem(t) { const p = $('#problem'); p.textContent = t; p.style.display = 'block'; }
+if (FILE) {
+  $('#field').hidden = true;
+  fetch(FILE).then(r => { if (!r.ok) throw new Error(r.status); return r.text(); }).then(txt => {
+    const evs = txt.split('\n').map(s => s.trim()).filter(Boolean).map(s => { try { return JSON.parse(s); } catch (_) { return null; } }).filter(Boolean);
+    const t0 = performance.now(); let i = 0;
+    (function next() {
+      const now = performance.now() - t0;
+      while (i < evs.length && (+evs[i].t || 0) / SPEED <= now) handle(evs[i++]);
+      if (i < evs.length) setTimeout(next, Math.max(0, (+evs[i].t || 0) / SPEED - (performance.now() - t0)));
+    })();
+  }).catch(() => problem('I could not read ' + FILE + '. A recorded file needs the page served over http.'));
+} else {
+  try {
+    const es = new EventSource('/events' + location.search);
+    es.onmessage = e => { try { handle(JSON.parse(e.data)); } catch (_) {} };
+    es.onopen = () => { if (!board.S.order.length) setTurn('ready', 'say a rough idea, here or in the terminal', true); };
+    es.onerror = () => { setTurn('the stream dropped', 'trying again', false); };
+  } catch (e) { problem('There is no stream here. Open this page from the engine, or with ?file=.'); }
+}
+
+// ---------- his voice: the field ----------
+let localN = 0;
+$('#field').addEventListener('submit', e => {
+  e.preventDefault();
+  const inp = $('#say'), text = inp.value; if (!text.trim() || board.S.mode === 'done') return;
+  inp.value = '';
+  const id = 'local-' + (++localN);
+  handle({ type: 'say', by: 'you', id, text, local: true });
+  fetch('/say', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text }) })
+    .then(r => { if (!r.ok) throw 0; })
+    .catch(() => { const it = board.S.items.get(id); if (it) setFoot(it, '<span class="sent-no">not sent: no engine answered</span>'); });
+});
+
+// ---------- his hand: a marking menu on any piece ----------
+const pie = $('#pie');
+let pieState = null;
+function canDo(it, act) {
+  if (!it || it.type === 'title' || it.type === 'go' || it.type === 'say' || it.type === 'ask' || (it.reserved && !it.filled)) return false;
+  const st = it.state, offer = it.by === 'wink' && ((it.type === 'note' && it.kind === 'guess') || it.type === 'direction' || it.type === 'rough');
+  if (board.S.mode === 'done') return false;
+  if (act === 'pick') return (it.type === 'direction' || it.type === 'rough') && !st.picked && !st.struck;
+  if (act === 'take') return offer && !st.taken;
+  if (act === 'strike') return !st.struck;
+  if (act === 'doubt') return it.by === 'wink' && !(st.doubt && st.doubt.by === 'you');
+  return false;
+}
+function openPie(it, x, y, pressed) {
+  pieState = { it, x, y, pressed, hot: null };
+  pie.style.left = x + 'px'; pie.style.top = y + 'px'; pie.classList.add('open');
+  pie.querySelectorAll('.w').forEach(w => { w.classList.toggle('off', !canDo(it, w.dataset.act)); w.classList.remove('hot'); });
+  if (!RM) anim(pie, [{ transform: 'scale(.6)', opacity: 0 }, { transform: 'scale(1)', opacity: 1 }], { duration: 120, easing: 'ease-out' });
+}
+function closePie() { pie.classList.remove('open'); pieState = null; }
+function actAt(dx, dy) { if (Math.hypot(dx, dy) < 26) return null; return Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'take' : 'doubt') : (dy > 0 ? 'strike' : 'pick'); }
+function fire(act, it) {
+  closePie(); if (!canDo(it, act)) return;
+  handle({ type: act, by: 'you', from: 'hand', id: it.id, local: true });
+  if (FILE) { setTimeout(() => { const el = els.get(it.id); const ft = el && el.querySelector('.ft'); if (ft) ft.insertAdjacentHTML('beforeend', ' · playback, not sent'); }, 30); return; }
+  fetch('/mark', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ act, id: it.id }) })
+    .then(r => { if (!r.ok) throw 0; })
+    .catch(() => { const el = els.get(it.id); const ft = el && el.querySelector('.ft'); if (ft) ft.insertAdjacentHTML('beforeend', ' · <span class="sent-no">not sent</span>'); });
+}
+pie.addEventListener('click', e => { const w = e.target.closest('.w'); if (w && pieState) fire(w.dataset.act, pieState.it); });
+
+let pan = null;
+view.el.addEventListener('pointerdown', e => {
+  if (e.button !== 0) return;
+  if (pieState && !pieState.pressed) { closePie(); }
+  const card = e.target.closest('.card');
+  if (card && !e.target.closest('a')) {
+    const it = board.S.items.get(card.dataset.id);
+    if (it && ['pick', 'take', 'strike', 'doubt'].some(a => canDo(it, a))) { e.preventDefault(); openPie(it, e.clientX, e.clientY, true); view.el.setPointerCapture(e.pointerId); return; }
+  }
+  pan = { x: e.clientX, y: e.clientY, tx: cam.tx, ty: cam.ty }; view.el.setPointerCapture(e.pointerId); view.el.classList.add('panning');
+});
+view.el.addEventListener('pointermove', e => {
+  if (pieState && pieState.pressed) {
+    const a = actAt(e.clientX - pieState.x, e.clientY - pieState.y);
+    if (a !== pieState.hot) { pieState.hot = a; pie.querySelectorAll('.w').forEach(w => w.classList.toggle('hot', w.dataset.act === a && canDo(pieState.it, a))); }
+    return;
+  }
+  if (pan) { lastHuman = performance.now(); setCam({ s: cam.s, tx: pan.tx + e.clientX - pan.x, ty: pan.ty + e.clientY - pan.y }, false); }
+});
+view.el.addEventListener('pointerup', e => {
+  if (pieState && pieState.pressed) {
+    const a = actAt(e.clientX - pieState.x, e.clientY - pieState.y);
+    if (a) fire(a, pieState.it); else pieState.pressed = false;   // a tap leaves the menu open to choose from
+    return;
+  }
+  if (pan) { pan = null; view.el.classList.remove('panning'); }
+});
+view.el.addEventListener('wheel', e => {
+  e.preventDefault(); lastHuman = performance.now(); closePie();
+  if (e.ctrlKey || e.metaKey) {
+    const s = Math.max(0.25, Math.min(1.8, cam.s * Math.exp(-e.deltaY * 0.01))), k = s / cam.s;
+    setCam({ s, tx: e.clientX - (e.clientX - cam.tx) * k, ty: e.clientY - (e.clientY - cam.ty) * k }, false);
+  } else setCam({ s: cam.s, tx: cam.tx - e.deltaX, ty: cam.ty - e.deltaY }, false);
+}, { passive: false });
+document.addEventListener('keydown', e => {
+  if (e.target && e.target.id === 'say') return;
+  if (e.key === 'Escape') { closePie(); return; }
+  const card = document.activeElement && document.activeElement.closest && document.activeElement.closest('.card');
+  const it = card ? board.S.items.get(card.dataset.id) : null;
+  const keys = { p: 'pick', t: 'take', s: 'strike', d: 'doubt' };
+  if (it && keys[e.key]) { fire(keys[e.key], it); return; }
+  if (it && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); const r = card.getBoundingClientRect(); openPie(it, r.left + r.width / 2, r.top + r.height / 2, false); return; }
+  if (e.key === 'f' || e.key === '0') seeAll();
+});
+function seeAll() { fitTo(board.allBounds(), 0.2, L.cam.max); lastHuman = performance.now(); }   // the overview holds for QUIET ms
+$('#b-all').addEventListener('click', seeAll);
+$('#b-map').addEventListener('click', () => { mapView = 'map'; lastHuman = performance.now(); const S = board.S; fitTo(Engine.union(S.order.filter(it => it.terr !== 'roughs')), 0.3, L.cam.max); });
+$('#b-versions').addEventListener('click', () => { mapView = 'versions'; lastHuman = -1e9; fitVersions(); });
+addEventListener('resize', () => { clearTimeout(addEventListener.t); addEventListener.t = setTimeout(() => { if (performance.now() - lastHuman < QUIET) return; const S = board.S; if (S.mode === 'done') return; if (S.mode !== 'map' && mapView === 'versions') { fitVersions(); return; } const last = S.order[S.order.length - 1]; if (last) { const c = board.camera(vwh(), null, last, null); if (c) setCam(c, false); } }, 150); });
+setCam(Engine.fitCam({ w: innerWidth, h: innerHeight }, { x: -L.spineW / 2 - 40, y: -160, w: L.spineW + 80, h: 420 }, 0.8, 1), false);
+</script>
+</body>
+</html>

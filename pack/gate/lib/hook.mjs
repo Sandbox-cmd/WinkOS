@@ -40,6 +40,7 @@ import { sandboxReading } from './sandbox.mjs';
 import { readsPack } from './packs.mjs';
 import { runStart } from './runlines.mjs';
 import { standingHint, watchedGlobs, watches } from './attend.mjs';
+import { pageHint } from './thinkpage.mjs';
 // the board's "I have read it" calls it here (S2 §9)
 export { clearTainted } from '../../work/ideas.mjs';
 
@@ -398,7 +399,10 @@ export function hook(args, ctx) {
     // sentence pointing the model to Wink's way of keeping it; a hint, deciding nothing.
     const hint = request ? standingHint(folder, prompt) : null;
     if (hint) ctx.shown({ what: 'answer', name: 'wink_hook', text: hint });
-    const added = [character, hint].filter(Boolean).join('\n\n');
+    // the thinking page, a beta: a typed line asking for it gets one sentence on how it starts
+    const page = request ? pageHint(folder, prompt) : null;
+    if (page) ctx.shown({ what: 'answer', name: 'wink_hook', text: page });
+    const added = [character, hint, page].filter(Boolean).join('\n\n');
     return answer(name, 'pass', 'said', added || null);
   }
   // After a write (S1 §4): pack/work/ logs the version, and only after a write tool, or a read of

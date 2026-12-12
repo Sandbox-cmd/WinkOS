@@ -2,7 +2,7 @@
 
 WinkOS needs Node 20 or later on this computer. If you do not have it, install it from [nodejs.org](https://nodejs.org/en/download), then restart the Claude app.
 
-WinkOS adds Wink to Claude Code: a partner that keeps your ideas in one folder of plain files on this computer and works on them with you. Every outward step, such as sending something, paying or publishing, passes through the gate: a small program on this computer that logs each one and holds any you have not said yes to.
+WinkOS adds Wink to Claude Code: a partner that keeps your ideas in one folder of plain files on this computer and works on them with you. Every outward step, such as sending something, paying or publishing, passes through the gate: a small program on this computer that logs each one and holds any you have not said yes to, except the beta thinking page, which is off unless you ask for it, and which while it runs sends search words made from your idea to web search and to Wikimedia Commons and opens the pages it quotes.
 
 ## Add it
 
@@ -14,7 +14,9 @@ Type "Please set up WinkOS for me." Wink makes a folder called Wink in your home
 
 ## What it does without asking, and what waits
 
-Without asking, Wink reads what you show it and works on copies in your Wink folder, where any change can be put back. Anything that leaves this computer, costs money or cannot be undone waits for your yes, given in the app's own prompt or on the board, Wink's page in your browser. A new folder starts with no yes given and a spending limit of zero. What you write in the app also goes to Anthropic, who run its AI model, as it does without WinkOS.
+Without asking, Wink reads what you show it and works on copies in your Wink folder, where any change can be put back. Anything that leaves this computer, costs money or cannot be undone waits for your yes, given in the app's own prompt or on the board, Wink's page in your browser, except the beta thinking page, which is off unless you ask for it, and which while it runs sends search words made from your idea to web search and to Wikimedia Commons and opens the pages it quotes. A new folder starts with no yes given and a spending limit of zero. What you write in the app also goes to Anthropic, who run its AI model, as it does without WinkOS.
+
+The thinking page is a beta, off unless you ask for it (type `wink think` in a terminal, or ask Claude for "the thinking page"): a live page in your browser where several voices of Claude think one idea through; while it runs, search words made from your idea go to web search and to Wikimedia Commons, and the pages it quotes are opened from this computer. It may change or go.
 
 ## Where it stands
 

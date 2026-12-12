@@ -151,6 +151,15 @@ function backupTested(b) {
     (held ? 'it matched, its log checked out and it opened' : 'it did not hold up');
 }
 
+// How the thinking page ended, in words.
+const PAGE_ENDED = {
+  go: 'a go typed on the page, which starts nothing',
+  stopped: 'stopped by wink think stop',
+  'the session ended': 'the Claude session that started it ended',
+  idle: 'ten quiet minutes',
+  fault: 'a fault',
+};
+
 // Each kind's sentence: (body, line, context) -> words, with no full stop at the end.
 const SAY = {
   'gate.start': () => 'the gate started',
@@ -208,6 +217,15 @@ const SAY = {
   'board.entered': (b) => `the board was entered, ${b.browser_opened
     ? 'in a browser Wink opened'
     : 'with an address Wink printed in a terminal'}`,
+  // the thinking page, a beta: never the person's words, so no sentence quotes the page
+  'beta.thinking.started': (b, l, c) => {
+    const idea = ideaOf(c, { id: l.ref });
+    const how = b.asked === 'terminal' ? 'as you typed in a terminal' : 'as you asked in Claude';
+    return `Wink started the thinking page (a beta)${idea ? ` on ${idea}` : ''}, ${how}`;
+  },
+  'beta.thinking.ended': (b) => 'the thinking page (a beta) ended' +
+    `${b.ended ? `: ${PAGE_ENDED[b.ended] ?? noStop(b.ended)}` : ''}` +
+    `${typeof b.outcome === 'string' ? `; what came out is in ${b.outcome}` : ''}`,
 };
 
 // The lines a later line ties back to: a knock to its answer, a line to its strike, a run's start

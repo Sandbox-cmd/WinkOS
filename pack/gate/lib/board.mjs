@@ -140,7 +140,7 @@ const same = (a, b) => typeof a === 'string' &&
   timingSafeEqual(Buffer.from(a), Buffer.from(b));
 
 // The person's browser, started on the address, never through a shell: true once it started.
-function launch(address) {
+export function launch(address) {
   let cmd, args, opts;
   if (process.platform === 'darwin') {
     [cmd, args, opts] = ['/usr/bin/open', [address]];

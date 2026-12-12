@@ -120,6 +120,8 @@ const commands = {
       }
     };
     const stop = () => {
+      // the thinking page this session started, a beta, ends with the session
+      ctx.pageEnd?.();
       quiet.stop();
       minute.stop();
       ctx.board.close();
@@ -257,6 +259,20 @@ const commands = {
     const ctx = (await lib('tools')).makeContext({ folderFlag: flags.folder });
     try {
       say(JSON.stringify(await (await import('../share/index.mjs')).importFile(args[0], ctx)));
+    } finally {
+      ctx.close();
+    }
+  },
+
+  // `wink think`: the thinking page, a beta, started or stopped from the person's own terminal;
+  // the gate's part (lib/thinkpage.mjs) decides whether it may start, and refuses in plain words
+  async think() {
+    const ctx = (await lib('tools')).makeContext({ folderFlag: flags.folder });
+    try {
+      process.exitCode = await (await lib('thinkpage')).terminal(args, ctx, say);
+    } catch (err) {
+      if (!(err instanceof (await lib('paths')).Plain)) throw err;
+      fail(err.message, 2);
     } finally {
       ctx.close();
     }

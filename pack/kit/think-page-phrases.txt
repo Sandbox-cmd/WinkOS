@@ -1,0 +1,19 @@
+# Words that ask for the thinking page, a beta: a live page in your browser where several voices of
+# Claude think one idea through in small pieces, with pictures, photographs and quotes from real
+# pages. It is off unless you ask. In Claude, the page starts only when the message you typed last
+# holds one of these phrases (capital letters ignored, found as whole words, never a pattern); the
+# skill wink-think-page, called by its name, is one of them. In a terminal, wink think starts it.
+# A message does not ask when it holds a question mark ("what is the thinking page?"), or when one
+# of the words on the "not:" line stands within the number of words on the "within:" line before
+# the phrase (so "don't open the thinking page" asks for nothing). Apostrophes are dropped, so
+# "don't" is written dont.
+# You can change this list. One phrase a line; lines starting with # are notes like these.
+wink-think-page
+thinking page
+think page
+live thinking
+think it through on the page
+think on the page
+the page for thinking
+not: dont not no never stop close without cant wont
+within: 5

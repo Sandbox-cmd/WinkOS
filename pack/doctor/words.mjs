@@ -306,7 +306,10 @@ export function render(d, { firstRun = false } = {}) {
       `It is ${d.folder}; ${how[d.found_by]}.`,
       d.readable
         ? `It is a readable Wink folder, format ${d.format}.`
-        : `It is damaged, so Wink asks before every watched tool and sends nothing:`,
+        : 'It is damaged, so Wink asks before every watched tool and sends nothing, ' +
+          'except the beta thinking page, which is off unless you ask for it, and which while ' +
+          'it runs sends search words made from your idea to web search and to Wikimedia ' +
+          'Commons and opens the pages it quotes:',
       ...d.damage.map((x) => `- ${x}`),
       d.missing.length ? `These parts are missing from it: ${d.missing.join(', ')}.` : null,
       d.first_run && 'To read again what Wink told you when it set this folder up, run ' +
@@ -538,6 +541,23 @@ export function render(d, { firstRun = false } = {}) {
       'wish as a duty you approve on the board. It never refuses or changes your message.');
   }
 
+  // the thinking page, a beta (stages/9-beta-thinking): one short paragraph. What leaves the
+  // machine is the gate's own line (pack/gate/lib/thinkpage.mjs, LEAVES), said again here.
+  const page = d.beta?.thinking_page;
+  const LEAVES = 'While the thinking page runs, search words made from your idea go to web ' +
+    'search and to Wikimedia Commons, and the pages it quotes are opened from this Mac.';
+  if (page) {
+    head('The thinking page (a beta)');
+    const now = page.running
+      ? `A thinking page is running now, on ${page.name ?? page.idea}, since ${page.since}.`
+      : 'No thinking page is running now.';
+    say('A live page in your browser where several voices of Claude think one idea through. ' +
+      'It is a beta, off unless you ask: wink think in a terminal, the skill wink-think-page ' +
+      'called by name, or words such as "thinking page" in the message you type (listed in ' +
+      `${page.phrases}); it may change or go. ${LEAVES} ${now} Its skill's description ` +
+      `(${page.skill_chars} characters) loads only when you call it, so it is not counted above.`);
+  }
+
   head('The hooks (how Claude hands each event to the gate)');
   if (!d.hooks) {
     say('The pack\'s hooks file could not be read, ' +
@@ -697,6 +717,8 @@ export function render(d, { firstRun = false } = {}) {
     WINK_OSASCRIPT: 'a parked run\'s notice goes to that program, not to your screen',
     WINK_KEEP_STREAM: 'each run\'s whole output, file contents included, is kept in that folder',
     WINK_STORE_API: 'the store\'s tool talks to that address, not to your real store',
+    WINK_BETA_WEB: 'the thinking page (a beta) asks that program, not the web, for pages and ' +
+      'photographs',
   };
   say(
     ...d.credentials.map((c) => credential(c)),

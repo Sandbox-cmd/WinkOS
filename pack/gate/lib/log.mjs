@@ -41,6 +41,8 @@ const KINDS = new Set([
   'freeze',
   // S2, after the yes reading: something entered the board with its single-use address
   'board.entered',
+  // the thinking page, a beta (stages/9-beta-thinking): started on the person's asking, and ended
+  'beta.thinking.started', 'beta.thinking.ended',
 ]);
 const BLOB = /^[0-9a-f]{64}$/;
 const SOURCES = new Set(['user', 'gate', 'model', 'outside']);

@@ -42,6 +42,8 @@ const RECORD_INPUT = {
     'packs',
     // the thinking step (the owner's answers 18 and 23): what was shown, and the person's go
     'think', 'go',
+    // the thinking page, a beta, which the gate starts only on the person's asking
+    'page',
   ),
   type: oneOf(
     'spark', 'branch', 'attempt', 'decision', 'project', 'handover', 'preference', 'choice',

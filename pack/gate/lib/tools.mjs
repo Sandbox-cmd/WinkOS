@@ -45,6 +45,8 @@ import { waitingForYou } from './waiting.mjs';
 import { ideaPacks, methodPointers, packsState, proposePacks } from './packs.mjs';
 // stage 7's part (S7 §9): wink_record's ops for methods, and the learned methods' pointers
 import { adopt, exportMethod, learnedPointers, newMethod, widen } from '../../share/index.mjs';
+// the thinking page, a beta: started only on the person's asking, judged in thinkpage.mjs
+import { pageOp } from './thinkpage.mjs';
 
 // the release's own version, from the plugin's manifest (stage 8: one version, one place)
 export const GATE_VERSION = VERSION;
@@ -510,6 +512,7 @@ function record(tool) {
   return {
     ...tool,
     async run(args, ctx) {
+      if (args?.op === 'page') return pageOp(args, ctx);
       const share = shareOp(args);
       // the packs proposed for an idea wait for the person's choice on the board (answer 7)
       if (share === proposePacks) return proposedOpens(ctx, share(args, ctx));

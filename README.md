@@ -35,7 +35,24 @@ cd ~/Wink && claude --plugin-dir ~/WinkOS/pack
 
 Without asking, Wink reads what you show it and works on copies in your Wink folder, where any change can be put back. Anything that leaves your computer, costs money or cannot be undone waits for your yes. A new folder starts with no yes given and a spending limit of zero.
 
-What you write in Claude Code also goes to Anthropic, who run its AI model, as it does without WinkOS. WinkOS itself sends nothing anywhere: no telemetry, no account, no server.
+What you write in Claude Code also goes to Anthropic, who run its AI model, as it does without WinkOS. WinkOS itself sends nothing anywhere: no telemetry, no account, no server. The one exception is the beta thinking page below, and only while you have asked for it.
+
+## The thinking page (beta)
+
+A live page in your browser where several voices of Claude think one idea through with you: rival directions, each with a drawn picture, real photographs, and quotes and figures from real pages that are opened and checked. You can move around the board, strike a direction, and pick one.
+
+It is off unless you ask for it, each time. Once Wink has an idea of yours, ask Claude for "the thinking page", or run this from your Wink folder:
+
+```
+node ~/WinkOS/pack/gate/wink.mjs think
+```
+
+What to know before you do:
+
+- While it runs, search words made from your idea go to web search and to Wikimedia Commons, and the pages it quotes are opened from your computer.
+- It runs several extra Claude sessions on your own Claude plan. In the maker's own sessions a turn used about 7 US cents' worth, by Claude Code's own figures.
+- A go typed in the page makes nothing. Wink starts making only after you type go in the terminal.
+- It is a beta: it may change or go.
 
 ## Where it stands
 

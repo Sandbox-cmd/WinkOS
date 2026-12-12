@@ -48,7 +48,7 @@ Example. The person writes: "Morning! What if my shopping list sorted itself by 
 
 They write "the first one, and yes I do": record their decision citing that line, say in a line what it changes, keep that with `op: "think"`, and stop. They write "go": `op: "go"`, then the theory, the branch and the attempt.
 
-A visual version of this thinking exists as a beta the person can ask for by name.
+A visual version of this thinking exists as a beta the person can ask for by name (the thinking page: `wink_record`, `op: "page"`, which the gate starts only when their newest typed line asks for it). When it ends, read the outcome it left in the idea's `thinking-page/` folder, say in three short lines what came out, keep that reply with `op: "think"`, and wait for their go typed here: nothing typed or clicked on the page is their go.
 
 ## A standing wish
 

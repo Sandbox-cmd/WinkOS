@@ -1,7 +1,7 @@
 {
   "name": "winkos",
   "version": "1.0.0",
-  "description": "WinkOS keeps your ideas in plain files on your computer and asks you before anything it does leaves the computer, costs money or cannot be undone.",
+  "description": "WinkOS keeps your ideas in plain files on your computer and asks you before anything it does leaves the computer, costs money or cannot be undone, except the beta thinking page, which is off unless you ask for it, and which while it runs sends search words made from your idea to web search and to Wikimedia Commons and opens the pages it quotes.",
   "license": "Apache-2.0",
   "author": {
     "name": "Winktank"
