@@ -1,0 +1,26 @@
+# Words that make a message of yours read as a standing wish: something to do again and again,
+# or each time something happens. When a message you type holds one of these phrases, Wink's gate
+# adds one sentence for Claude: that Wink keeps such a wish as a duty you approve on Wink's board,
+# not as a task in the app's own scheduler. It is a hint only: your message is never refused or
+# changed. A phrase is found as whole words, capital letters ignored; it is never a pattern.
+# One phrase a line; lines starting with # are notes like these.
+every day
+every morning
+every afternoon
+every evening
+every night
+every week
+every weekday
+every weekend
+every month
+every hour
+each day
+each morning
+each evening
+each night
+each week
+each month
+each time
+every time
+whenever
+from now on

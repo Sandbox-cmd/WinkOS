@@ -1,0 +1,27 @@
+{
+  "id": "01M9HTJC16E6QQ4E26CFHTJ28M",
+  "type": "tool",
+  "format": "1",
+  "created": "2026-12-11T12:00:00.000+04:00",
+  "source": "gate",
+  "name": "export",
+  "scheme": "export:",
+  "touches": "One folder on this computer the act names in full: Wink copies one exported method file into it, methods/exports/<name>-<12>.method.md from the Wink folder, and never overwrites a file there",
+  "action": "write",
+  "verbs": ["write", "undo"],
+  "classify": [
+    { "when": { "verb": "write", "listed": "synced_places" }, "then": { "restore": "restorable", "seen": false, "egress": true } },
+    { "when": { "verb": "write", "place": "export_to" }, "then": { "restore": "restorable", "seen": false, "egress": false } },
+    { "when": { "verb": "write" }, "then": "knock" },
+    { "when": { "verb": "undo", "object": "made-by-wink" }, "then": { "restore": "restorable", "seen": false, "egress": false } },
+    { "when": { "verb": "undo" }, "then": "knock" }
+  ],
+  "undo": "Removes the copy while it still holds exactly the bytes Wink wrote",
+  "undo_window_minutes": 10080,
+  "egress": "None to a place nobody syncs; into a synced place (iCloud Drive, Dropbox, Google Drive) the copy leaves this computer with the folder's next sync",
+  "consumes": "none",
+  "outcome": "The place holds the export file, byte for byte as methods/exports/ holds it",
+  "timeout_seconds": 10,
+  "lost_after_seconds": 120,
+  "credential": "none"
+}

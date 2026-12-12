@@ -1,0 +1,39 @@
+{
+  "id": "01M9GM6GGWFER25PY2HFDGSNC2",
+  "type": "hosts",
+  "format": "1",
+  "created": "2026-12-10T22:43:18.757+04:00",
+  "source": "gate",
+  "about": "The apps Wink's gate has met, by the client name each sends first. hook_caller lists the ways that were seen to keep the AI model from sending the hook tool words you never typed (hidden, marked, refused); an empty list means Wink keeps no words as yours in that app. names turns the app's tool names into Wink's own, rows tried in order. An app not named here gets no renaming and keeps no words as yours.",
+  "hosts": [
+    {
+      "client": "claude-code",
+      "hook_caller": ["hidden", "marked", "refused"],
+      "mark": "claudecode/toolUseId",
+      "hooks_fire": true,
+      "seen": "10 December 2026, Claude Code 2.1.341, unattended sessions (stage 5, S5.0 readings 1, 2, 3 and 6): the hook tool kept from the model while the hooks still reached it; every model call carrying the mark and no hook call; every forged call refused before it ran",
+      "not_yet_read": [],
+      "names": []
+    },
+    {
+      "client": "cowork-client-not-yet-read",
+      "hook_caller": [],
+      "mark": null,
+      "hooks_fire": null,
+      "seen": "10 December 2026, by the owner in Cowork (stage 0 RESULT.md, B, names): the three tool names below, and nothing else",
+      "not_yet_read": [
+        "client",
+        "hook_caller",
+        "mark",
+        "hooks_fire",
+        "names beyond the three rows",
+        "every input key, the file tool's path among them"
+      ],
+      "names": [
+        { "match": "^mcp__(remote-devices__)?plugin_winkos_gate__", "as": "own" },
+        { "match": "^mcp__(remote-devices__)?claude-code__Bash$|^mcp__workspace__bash$", "as": "Bash" },
+        { "match": "^mcp__(remote-devices__)?Filesystem__write_file$", "as": "Write", "input": { "file_path": "path" } }
+      ]
+    }
+  ]
+}

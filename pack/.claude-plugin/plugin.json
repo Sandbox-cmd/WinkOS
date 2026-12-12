@@ -1,0 +1,10 @@
+{
+  "name": "winkos",
+  "version": "1.0.0",
+  "description": "WinkOS keeps your ideas in plain files on your computer and asks you before anything it does leaves the computer, costs money or cannot be undone.",
+  "license": "Apache-2.0",
+  "author": {
+    "name": "Winktank"
+  },
+  "skills": "./kit/method/"
+}

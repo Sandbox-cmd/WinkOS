@@ -1,0 +1,21 @@
+# Words that say "go": that you want Wink to stop talking a new idea through and start making it.
+# While Wink thinks a new idea through with you, it makes nothing for it until your newest message
+# says go. Your message says go when, with capital letters and punctuation ignored, it is one of
+# the phrases below, alone or with only the small words on the "around:" line beside it. So
+# "Go ahead!" and "ok, build it" say go; "let's go with the second one" chooses a way and does not;
+# nor does a question, nor a word that only holds the letters, such as "good" or "going".
+# You can change this list. One phrase a line; lines starting with # are notes like these.
+go
+go ahead
+go for it
+let's go
+let's do it
+do it
+build it
+make it
+start
+start it
+begin
+ship it
+proceed
+around: ok okay yes yeah yep sure great good fine alright right cool please now then so let's wink

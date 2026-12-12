@@ -1,0 +1,47 @@
+{
+  "id": "01M9GVK22RJ6NTPS9K7KBJFZ8Y",
+  "type": "tool",
+  "format": "1",
+  "created": "2026-12-11T00:51:18.744+04:00",
+  "source": "gate",
+  "name": "store",
+  "scheme": "store:",
+  "touches": "The owner's shop, read only: products, stock and orders; its platform is not yet said",
+  "action": "set-price",
+  "verbs": ["set-price", "update-product", "spend", "read-product"],
+  "operates": true,
+  "spends": ["spend"],
+  "reads": ["read-product"],
+  "targets": {
+    "set-price": "store:product/<sku>",
+    "update-product": "store:product/<sku>",
+    "spend": "store:reorder/<sku>",
+    "read-product": "store:product/<sku>"
+  },
+  "classify": [
+    {
+      "when": { "verb": "set-price", "target": "store:product/*" },
+      "then": { "restore": "compensable", "seen": true, "egress": true }
+    },
+    {
+      "when": { "verb": "update-product", "target": "store:product/*" },
+      "then": { "restore": "compensable", "seen": true, "egress": true }
+    },
+    {
+      "when": { "verb": "spend", "target": "store:reorder/*" },
+      "then": { "restore": "compensable", "seen": true, "egress": true }
+    },
+    {
+      "when": { "verb": "read-product", "target": "store:product/*" },
+      "then": { "restore": "restorable", "seen": false, "egress": false }
+    }
+  ],
+  "undo": "None in stage 6: the adapter only reads, so no act reaches the shop to be put back",
+  "undo_window_minutes": 0,
+  "egress": "Nothing in stage 6; each act is only simulated, after reading the product",
+  "consumes": "folder",
+  "outcome": "Nothing reaches the shop in stage 6; the simulated act is in Receipts",
+  "timeout_seconds": 10,
+  "lost_after_seconds": 120,
+  "credential": "keychain:winkos/store-read"
+}

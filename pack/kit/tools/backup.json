@@ -1,0 +1,28 @@
+{
+  "id": "01M9GMSA1A65M6CFRCH4F36J9H",
+  "type": "tool",
+  "format": "1",
+  "created": "2026-12-10T12:00:00.000+04:00",
+  "source": "gate",
+  "name": "backup",
+  "scheme": "file:",
+  "touches": "A folder on this computer the person chose for backups: Wink writes wink-backup-<date> inside it, a copy of the Wink folder without index/, with the state directory's heads/ and policy.json and a BACKUP.json listing every file's sha256",
+  "action": "backup",
+  "verbs": ["backup", "undo"],
+  "classify": [
+    { "when": { "verb": "backup", "by": "terminal" }, "then": { "restore": "restorable", "seen": false, "egress": false } },
+    { "when": { "verb": "backup", "listed": "synced_places" }, "then": { "restore": "restorable", "seen": false, "egress": true } },
+    { "when": { "verb": "backup", "place": "backup_to" }, "then": { "restore": "restorable", "seen": false, "egress": false } },
+    { "when": { "verb": "backup" }, "then": "knock" },
+    { "when": { "verb": "undo", "object": "made-by-wink" }, "then": { "restore": "restorable", "seen": false, "egress": false } },
+    { "when": { "verb": "undo" }, "then": "knock" }
+  ],
+  "undo": "Removes the backup folder Wink wrote, while every file in it still matches its BACKUP.json",
+  "undo_window_minutes": 10080,
+  "egress": "None to a place nobody syncs; into a synced place (iCloud Drive, Dropbox, Google Drive) the copy leaves this computer with the folder's next sync",
+  "consumes": "none",
+  "outcome": "The place holds wink-backup-<date>/BACKUP.json",
+  "timeout_seconds": 120,
+  "lost_after_seconds": 600,
+  "credential": "none"
+}

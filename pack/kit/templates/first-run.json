@@ -1,0 +1,55 @@
+{
+  "provisional": "PROVISIONAL until the owner picks. Every line here is candidate 1 of its place in stages/5-pack-release/first-run/CANDIDATES.md, put in so the build runs (S5 section 7). His pick replaces the lines of a place in this file only; no code changes. The gate fills {folder} with the Wink folder's path, {host} with the app's name, {file} with the settings file, {block} with the sandbox lines and {project} with the folder the session that ran first run started in. `show` is fixed, not picked: the line to the model, the gate filling {page} with the page first run wrote and {board} with the board's address or where it opened.",
+  "folder": {
+    "pick": "1.1",
+    "made": "I made your Wink folder at {folder}: plain files you own, with a place for your ideas (projects), your rules (policy), a record of everything I do (log) and my own guidance (kit).",
+    "found": "Your Wink folder at {folder} was already there, so I made nothing new in it."
+  },
+  "unasked": {
+    "pick": "2.1",
+    "line": "Without asking, I read what you show me and work on copies in your Wink folder, where any change can be put back. Anything that leaves this computer, costs money or cannot be undone waits for your yes, and you have given none yet."
+  },
+  "words": {
+    "pick": "3.1",
+    "line": "Everything you and I write in this app also goes to Anthropic, who run the AI model here, as it already does."
+  },
+  "fence": {
+    "pick": "4.1",
+    "off": "Claude Code's sandbox (its fence around the commands it runs) is off for your Wink folder, so my limits hold for my own tools and the app's tools are only checked.",
+    "open": "Claude Code's sandbox (its fence around the commands it runs) is on but open: it does not yet fence my own files, so a command could still change them.",
+    "fenced": "Claude Code's sandbox (its fence around the commands it runs) is on and fenced: a command cannot change my rules or my log, or leave the sandbox.",
+    "kept": "Claude Code's sandbox (its fence around the commands it runs) is on, and this session is kept to one idea: a command cannot reach your other ideas, my rules or my log.",
+    "reading": "This app's AI can read any file the app can open, so what I keep private is only what passes through my tools."
+  },
+  "session": {
+    "pick": "11.1",
+    "line": "This session started in {project}, whose own settings already fence its commands; what I said above is for the sessions you start in your Wink folder."
+  },
+  "unchecked": {
+    "pick": "5.1",
+    "line": "In {host}, Wink checks only its own tools; the app's own tools are not checked."
+  },
+  "no_rung": {
+    "pick": "6.1",
+    "line": "In {host}, Wink cannot tell your words from the model's, so it keeps none as yours there; start ideas in Claude Code or with wink run new, a command you type in Terminal."
+  },
+  "add": {
+    "pick": "7.1",
+    "line": "To fence the app's commands, you may add these lines to {file} yourself; I never change the app's settings, so it stays your choice:\n{block}"
+  },
+  "start": {
+    "pick": "8.1",
+    "line": "You start your own sessions, so start each one in {folder}: that is where Claude Code reads the folder's own settings. Work I start for you with wink run (a command for work you leave running) stays inside its idea with no settings file."
+  },
+  "limits": {
+    "pick": "9.1",
+    "line": "Nothing needs setting before your first idea: spending starts at 0, in no currency until you choose one, and the profile (my notes on how you like to work) starts off. You can set both on the board, my page on this computer."
+  },
+  "untouched": {
+    "pick": "10.1",
+    "line": "I installed nothing and changed none of the app's settings."
+  },
+  "next": "Ask the person, in these words: What are you thinking about?",
+  "show": "Give the person the path of the page that keeps these words, {page}, and the board, Wink's page in their browser: {board}.",
+  "connect": "Open Claude Code in {folder}, or connect {folder} with read and write in Cowork."
+}

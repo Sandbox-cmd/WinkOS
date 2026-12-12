@@ -1,0 +1,26 @@
+{
+  "id": "01M9FSGXGWE99Y62RSZ6JAF921",
+  "type": "tool",
+  "format": "1",
+  "created": "2026-12-10T12:00:00.000+04:00",
+  "source": "gate",
+  "name": "test",
+  "scheme": "test:",
+  "lendable": true,
+  "touches": "The stand-in for the outside, for the saved cases: a file in the sink folder of Wink's state directory",
+  "action": "send",
+  "classify": [
+    { "when": { "verb": "undo" }, "then": { "restore": "restorable", "seen": false, "egress": false } },
+    { "when": { "target": "test:free/*" }, "then": { "restore": "restorable", "seen": false, "egress": false } },
+    { "when": { "target": "test:seen/*" }, "then": { "restore": "restorable", "seen": true, "egress": true } },
+    { "when": { "target": "test:*" }, "then": { "restore": "restorable", "seen": false, "egress": true } }
+  ],
+  "undo": "Removes the file the act wrote in the sink, while it still holds the bytes Wink sent",
+  "undo_window_minutes": 10080,
+  "egress": "The payload, written to a file in the sink",
+  "consumes": "none",
+  "outcome": "The sink holds a file named by the act's key, with the payload's bytes",
+  "timeout_seconds": 2,
+  "lost_after_seconds": 120,
+  "credential": "none"
+}

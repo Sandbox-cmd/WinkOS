@@ -1,0 +1,18 @@
+{
+  "name": "winkos",
+  "description": "WinkOS keeps your ideas in plain files on your computer and asks you before anything it does leaves the computer, costs money or cannot be undone.",
+  "owner": {
+    "name": "WinkOS"
+  },
+  "plugins": [
+    {
+      "name": "winkos",
+      "source": "./pack",
+      "description": "WinkOS keeps your ideas in plain files on your computer and asks you before anything it does leaves the computer, costs money or cannot be undone.",
+      "version": "1.0.0",
+      "author": {
+        "name": "Winktank"
+      }
+    }
+  ]
+}

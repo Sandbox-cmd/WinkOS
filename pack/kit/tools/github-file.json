@@ -1,0 +1,26 @@
+{
+  "id": "01M9FP9EHKBZE2YBEX1E286MVM",
+  "type": "tool",
+  "format": "1",
+  "created": "2026-12-10T12:00:00.000+04:00",
+  "source": "gate",
+  "name": "github-file",
+  "scheme": "gh:",
+  "touches": "One file on a new wink/ branch of a private GitHub repository the person made for Wink",
+  "action": "publish",
+  "verbs": ["publish", "undo"],
+  "classify": [
+    { "when": { "verb": "publish", "listed": "unseen_targets" }, "then": { "restore": "restorable", "seen": false, "egress": true } },
+    { "when": { "verb": "publish" }, "then": { "restore": "restorable", "seen": true, "egress": true } },
+    { "when": { "verb": "undo", "object": "made-by-wink" }, "then": { "restore": "restorable", "seen": false, "egress": false } },
+    { "when": { "verb": "undo" }, "then": "knock" }
+  ],
+  "undo": "Deletes the branch the publish made, while its head is still Wink's commit",
+  "undo_window_minutes": 10080,
+  "egress": "The file's text, its path, the branch name and the summary, sent to GitHub",
+  "consumes": "none",
+  "outcome": "The branch's head commit on GitHub ends with the line Wink-Key: <key>",
+  "timeout_seconds": 30,
+  "lost_after_seconds": 120,
+  "credential": "keychain:winkos/github-file"
+}

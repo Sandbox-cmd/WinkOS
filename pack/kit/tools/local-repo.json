@@ -1,0 +1,25 @@
+{
+  "id": "01M9HTJC048FK5NTWNV6PVCNT0",
+  "type": "tool",
+  "format": "1",
+  "created": "2026-12-11T12:00:00.000+04:00",
+  "source": "gate",
+  "name": "local-repo",
+  "scheme": "repo:",
+  "touches": "One git repository on this computer the person named: Wink adds one new branch, wink/<id>, its reflog and the objects it needs; the working tree, the index, HEAD and every other reference are never touched",
+  "action": "propose",
+  "verbs": ["propose", "undo"],
+  "classify": [
+    { "when": { "verb": "propose" }, "then": { "restore": "restorable", "seen": false, "egress": false } },
+    { "when": { "verb": "undo", "object": "made-by-wink" }, "then": { "restore": "restorable", "seen": false, "egress": false } },
+    { "when": { "verb": "undo" }, "then": "knock" }
+  ],
+  "undo": "Deletes the branch and its reflog while it still points at Wink's commit; the objects stay unreachable until git collects them",
+  "undo_window_minutes": 10080,
+  "egress": "None: the repository is on this computer",
+  "consumes": "none",
+  "outcome": "refs/heads/wink/<id> in the repository points at a commit whose last line is Wink-Key: <key> and whose parent is the commit the repository was on",
+  "timeout_seconds": 30,
+  "lost_after_seconds": 120,
+  "credential": "none"
+}

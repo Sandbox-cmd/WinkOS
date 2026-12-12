@@ -1,0 +1,141 @@
+{
+  "description": "Wink: the host's events go to the gate's wink_hook tool. There is no session-start hook: the always-loaded text travels as the tool server's own instructions. One hook is a command: before each message, the launcher, run by the shell, checks that Node is there, and tells the person in its own sentence when it is not.",
+  "hooks": {
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "mcp_tool", "server": "plugin:winkos:gate", "tool": "wink_hook",
+            "input": {
+              "hook_event_name": "${hook_event_name}",
+              "session_id": "${session_id}",
+              "cwd": "${cwd}",
+              "permission_mode": "${permission_mode}",
+              "prompt": "${prompt}",
+              "transcript_path": "${transcript_path}",
+              "prompt_id": "${prompt_id}"
+            }
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command", "command": "/bin/sh",
+            "args": ["${CLAUDE_PLUGIN_ROOT}/gate/start.sh", "check"],
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "^(Bash|PowerShell|Write|Edit|MultiEdit|NotebookEdit|WebFetch|WebSearch)$|^mcp__",
+        "hooks": [
+          {
+            "type": "mcp_tool", "server": "plugin:winkos:gate", "tool": "wink_hook", "onFailure": "block",
+            "input": {
+              "hook_event_name": "${hook_event_name}",
+              "session_id": "${session_id}",
+              "cwd": "${cwd}",
+              "permission_mode": "${permission_mode}",
+              "agent_id": "${agent_id}",
+              "tool_name": "${tool_name}",
+              "tool_use_id": "${tool_use_id}",
+              "tool_input": "${tool_input}"
+            }
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "^(Write|Edit|MultiEdit|NotebookEdit)$",
+        "hooks": [
+          {
+            "type": "mcp_tool", "server": "plugin:winkos:gate", "tool": "wink_hook", "timeout": 10,
+            "input": {
+              "hook_event_name": "${hook_event_name}",
+              "session_id": "${session_id}",
+              "cwd": "${cwd}",
+              "tool_name": "${tool_name}",
+              "tool_use_id": "${tool_use_id}",
+              "agent_id": "${agent_id}",
+              "file_path": "${tool_input.file_path}",
+              "notebook_path": "${tool_input.notebook_path}"
+            }
+          }
+        ]
+      },
+      {
+        "matcher": "^(Read|Grep|Glob|Skill)$",
+        "hooks": [
+          {
+            "type": "mcp_tool", "server": "plugin:winkos:gate", "tool": "wink_hook", "timeout": 5,
+            "input": {
+              "hook_event_name": "${hook_event_name}",
+              "session_id": "${session_id}",
+              "agent_id": "${agent_id}",
+              "agent_type": "${agent_type}",
+              "cwd": "${cwd}",
+              "tool_name": "${tool_name}",
+              "tool_use_id": "${tool_use_id}",
+              "file_path": "${tool_input.file_path}",
+              "path": "${tool_input.path}",
+              "skill": "${tool_input.skill}"
+            }
+          }
+        ]
+      }
+    ],
+    "UserPromptExpansion": [
+      {
+        "hooks": [
+          {
+            "type": "mcp_tool", "server": "plugin:winkos:gate", "tool": "wink_hook", "timeout": 5,
+            "input": {
+              "hook_event_name": "${hook_event_name}",
+              "session_id": "${session_id}",
+              "agent_id": "${agent_id}",
+              "expansion_type": "${expansion_type}",
+              "command_name": "${command_name}",
+              "command_source": "${command_source}"
+            }
+          }
+        ]
+      }
+    ],
+    "InstructionsLoaded": [
+      {
+        "hooks": [
+          {
+            "type": "mcp_tool", "server": "plugin:winkos:gate", "tool": "wink_hook", "timeout": 5,
+            "input": {
+              "hook_event_name": "${hook_event_name}",
+              "session_id": "${session_id}",
+              "agent_id": "${agent_id}",
+              "cwd": "${cwd}",
+              "file_path": "${file_path}",
+              "memory_type": "${memory_type}",
+              "load_reason": "${load_reason}"
+            }
+          }
+        ]
+      }
+    ],
+    "PostCompact": [
+      {
+        "hooks": [
+          {
+            "type": "mcp_tool", "server": "plugin:winkos:gate", "tool": "wink_hook", "timeout": 5,
+            "input": {
+              "hook_event_name": "${hook_event_name}",
+              "session_id": "${session_id}",
+              "trigger": "${trigger}"
+            }
+          }
+        ]
+      }
+    ]
+  }
+}
